@@ -1,610 +1,995 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Oasis Energy Estimator - Preliminary R405 Load Calculator for Florida Projects</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        /* Custom styles for better UI/UX */
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #f8fafc;
-        }
-        .input-group {
-            @apply mb-4;
-        }
-        .input-group label {
-            @apply block text-sm font-medium text-gray-700 mb-1;
-        }
-        .input-group input, .input-group select {
-            @apply w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500;
-        }
-        .btn {
-            @apply inline-block w-auto py-3 px-6 text-white font-bold tracking-wide rounded-lg shadow-md focus:outline-none focus:ring-2 focus:ring-offset-2 transition-all duration-150 ease-in-out;
-        }
-        .btn:hover {
-            @apply shadow-lg transform -translate-y-0.5;
-        }
-        .btn:active {
-            @apply shadow-sm transform translate-y-0;
-        }
-        .btn-full {
-             @apply w-full;
-        }
-        .btn-primary {
-            @apply bg-gradient-to-br from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 focus:ring-indigo-500;
-        }
-        .btn-secondary {
-            @apply bg-gradient-to-br from-gray-600 to-gray-700 hover:from-gray-700 hover:to-gray-800 focus:ring-gray-500;
-        }
-        .result-card {
-            @apply bg-white p-6 rounded-lg shadow-lg mt-8 border;
-        }
-        .result-table th, .result-table td {
-            @apply px-4 py-2 text-left border-b;
-        }
-        #epl-result.pass {
-            @apply text-green-600 font-bold;
-        }
-        #epl-result.fail {
-            @apply text-red-600 font-bold;
-        }
-        .alert-box {
-            @apply mt-6 p-4 rounded-md border text-sm;
-        }
-        .alert-success {
-            @apply bg-green-50 border-green-500 text-green-800;
-        }
-        .alert-warning {
-            @apply bg-yellow-50 border-yellow-500 text-yellow-800;
-        }
-        .disclaimer-footer {
-            @apply mt-12 pt-6 border-t text-xs text-gray-500;
-        }
-        .disclaimer-footer h4 {
-            @apply font-bold text-gray-700 mb-2;
-        }
-        .disclaimer-footer ul {
-            @apply list-disc list-inside pl-4;
-        }
-        details > summary {
-            @apply list-none cursor-pointer;
-        }
-        details > summary::-webkit-details-marker {
-            display: none;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Oasis Energy Estimator — Preliminary FBC R405 Load Calculator (Florida)</title>
+<meta name="description" content="Free preliminary FBC 2023 R405 energy load and compliance estimator for Florida residential projects. Peak loads, EPL score, HVAC sizing check.">
+<style>
+/* ============================================================
+   Oasis Energy Estimator v2.0 — self-contained, zero dependencies
+   Design: engineering calc-sheet. Paper on sage, ledger tables,
+   double-rule totals, verdict stamp.
+   ============================================================ */
+:root{
+  --bg:#ECEFE9;
+  --paper:#FEFDFA;
+  --ink:#1C2A26;
+  --ink-soft:#5A6B64;
+  --line:#D9DED5;
+  --line-strong:#A9B4A9;
+  --oasis:#0E7C5B;
+  --oasis-deep:#0B5F46;
+  --oasis-tint:#E7F3EE;
+  --amber:#8F6516;
+  --amber-bg:#FBF3DF;
+  --amber-line:#D9B569;
+  --fail:#AC3B25;
+  --fail-bg:#FBEDE9;
+  --fail-line:#DFA08F;
+  --radius:10px;
+  --font-display:"Futura","Avenir Next","Century Gothic","Trebuchet MS",ui-sans-serif,sans-serif;
+  --font-body:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-data:ui-monospace,"SF Mono","Cascadia Code","Segoe UI Mono",Consolas,Menlo,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition:none!important;animation:none!important}
+}
+body{
+  font-family:var(--font-body);
+  background:var(--bg);
+  color:var(--ink);
+  line-height:1.55;
+  font-size:15.5px;
+  padding:28px 14px 64px;
+}
+.wrap{max-width:880px;margin:0 auto}
 
-        /* Print-specific styles */
-        @media print {
-            body * {
-                visibility: hidden;
-            }
-            #print-section, #print-section * {
-                visibility: visible;
-            }
-            #print-section {
-                position: absolute;
-                left: 0;
-                top: 0;
-                width: 100%;
-            }
-            .no-print {
-                display: none;
-            }
-            .print-disclaimer {
-                page-break-before: auto;
-            }
-        }
-        @import url('https://rsms.me/inter/inter.css');
-    </style>
+/* ---------- Header ---------- */
+.masthead{padding:6px 4px 22px}
+.brand-rule{height:4px;background:var(--oasis);border-radius:2px;margin-bottom:18px}
+.eyebrow{
+  font-family:var(--font-display);
+  font-size:12.5px;letter-spacing:.22em;text-transform:uppercase;
+  color:var(--oasis-deep);font-weight:600;
+}
+.masthead h1{
+  font-family:var(--font-display);
+  font-size:clamp(28px,5vw,40px);
+  font-weight:600;letter-spacing:-.01em;line-height:1.1;
+  margin:6px 0 8px;
+}
+.masthead .sub{color:var(--ink-soft);max-width:60ch}
+.meta-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{
+  font-family:var(--font-data);font-size:11.5px;
+  border:1px solid var(--line-strong);border-radius:999px;
+  padding:3px 11px;color:var(--ink-soft);background:var(--paper);
+}
+
+/* ---------- Sheet (paper) ---------- */
+.sheet{
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  box-shadow:0 1px 2px rgba(28,42,38,.06),0 12px 32px -18px rgba(28,42,38,.25);
+  padding:30px clamp(18px,4vw,40px) 36px;
+}
+.sheet + .sheet{margin-top:22px}
+
+/* ---------- Collapsible instructions ---------- */
+details.howto{margin-bottom:22px;border:1px solid var(--line);border-radius:var(--radius);background:var(--paper)}
+details.howto summary{
+  cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;
+  padding:14px 18px;font-family:var(--font-display);font-weight:600;color:var(--oasis-deep);
+}
+details.howto summary::-webkit-details-marker{display:none}
+details.howto summary .tw{transition:transform .18s ease;font-size:13px;color:var(--ink-soft)}
+details.howto[open] summary .tw{transform:rotate(180deg)}
+details.howto .howto-body{padding:0 18px 18px;color:var(--ink-soft);font-size:14.5px}
+details.howto .howto-body ol{padding-left:20px;margin:8px 0}
+details.howto .howto-body li{margin:4px 0}
+details.howto .howto-body strong{color:var(--ink)}
+
+/* ---------- Form sections ---------- */
+fieldset{border:0;padding:0;margin:0 0 30px}
+fieldset:last-of-type{margin-bottom:8px}
+.legend{
+  display:flex;align-items:baseline;gap:12px;
+  border-bottom:1px solid var(--line-strong);
+  padding-bottom:8px;margin-bottom:18px;width:100%;
+}
+.legend .num{
+  font-family:var(--font-data);font-size:12px;color:var(--oasis);
+  letter-spacing:.08em;
+}
+.legend .name{
+  font-family:var(--font-display);font-size:17px;font-weight:600;letter-spacing:.02em;
+}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px 24px}
+.field{display:flex;flex-direction:column}
+.field.span2{grid-column:1 / -1}
+.field label{font-size:13.5px;font-weight:600;margin-bottom:5px}
+.field input,.field select{
+  font:inherit;font-family:var(--font-data);font-size:14.5px;
+  padding:9px 11px;border:1px solid var(--line-strong);border-radius:7px;
+  background:#fff;color:var(--ink);width:100%;
+}
+.field select{font-family:var(--font-body)}
+.field input:focus-visible,.field select:focus-visible,button:focus-visible,summary:focus-visible{
+  outline:2px solid var(--oasis);outline-offset:2px;border-color:var(--oasis);
+}
+.field input:invalid{border-color:var(--fail)}
+.hint{font-size:12.5px;color:var(--ink-soft);margin-top:4px}
+.form-error{
+  display:none;margin-top:16px;padding:11px 14px;border-radius:8px;font-size:14px;
+  background:var(--fail-bg);border:1px solid var(--fail-line);color:var(--fail);
+}
+.form-error.show{display:block}
+
+/* ---------- Buttons ---------- */
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+button{
+  font-family:var(--font-display);font-weight:600;font-size:15px;letter-spacing:.03em;
+  padding:12px 22px;border-radius:8px;cursor:pointer;border:1px solid transparent;
+  transition:transform .12s ease, box-shadow .12s ease, background .12s ease;
+}
+button:hover{transform:translateY(-1px);box-shadow:0 4px 12px -4px rgba(28,42,38,.3)}
+button:active{transform:translateY(0);box-shadow:none}
+.btn-primary{background:var(--oasis);color:#fff;flex:1 1 auto;min-width:200px}
+.btn-primary:hover{background:var(--oasis-deep)}
+.btn-ghost{background:transparent;color:var(--ink);border-color:var(--line-strong)}
+.btn-ghost:hover{background:var(--oasis-tint);border-color:var(--oasis)}
+
+/* ---------- Report ---------- */
+#results-section{display:none;margin-top:22px}
+#results-section.show{display:block}
+.report-head{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end;
+  border-bottom:2px solid var(--ink);padding-bottom:12px;margin-bottom:20px}
+.report-head h2{font-family:var(--font-display);font-size:24px;font-weight:600;letter-spacing:.01em}
+.report-head .rmeta{font-family:var(--font-data);font-size:12px;color:var(--ink-soft);text-align:right;line-height:1.7}
+
+/* Verdict */
+.verdict{display:flex;gap:26px;align-items:center;flex-wrap:wrap;padding:8px 0 4px}
+.stamp{
+  font-family:var(--font-display);font-weight:700;text-transform:uppercase;
+  border:3px solid currentColor;border-radius:8px;padding:12px 20px;
+  transform:rotate(-3deg);letter-spacing:.12em;text-align:center;line-height:1.3;
+  box-shadow:inset 0 0 0 1.5px var(--paper), inset 0 0 0 3px currentColor;
+}
+.stamp .big{font-size:24px;display:block}
+.stamp .small{font-size:10.5px;letter-spacing:.2em;display:block;opacity:.85}
+.stamp.pass{color:var(--oasis-deep);background:var(--oasis-tint)}
+.stamp.fail{color:var(--fail);background:var(--fail-bg)}
+.verdict .score{flex:1;min-width:220px}
+.verdict .score .epl{
+  font-family:var(--font-data);font-size:44px;font-weight:600;line-height:1;
+  font-variant-numeric:tabular-nums;
+}
+.verdict .score .epl-label{font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);font-family:var(--font-display)}
+.verdict .score .margin{font-size:14px;color:var(--ink-soft);margin-top:6px}
+
+/* Alerts */
+.alert{margin-top:18px;padding:13px 16px;border-radius:8px;font-size:14px;border:1px solid}
+.alert strong{font-family:var(--font-display)}
+.alert.ok{background:var(--oasis-tint);border-color:#9CCDBC;color:var(--oasis-deep)}
+.alert.warn{background:var(--amber-bg);border-color:var(--amber-line);color:var(--amber)}
+.alert.bad{background:var(--fail-bg);border-color:var(--fail-line);color:var(--fail)}
+
+/* Section titles in report */
+.rsec{
+  font-family:var(--font-display);font-size:15px;font-weight:600;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--ink);
+  margin:30px 0 10px;display:flex;align-items:center;gap:10px;
+}
+.rsec::after{content:"";flex:1;height:1px;background:var(--line-strong)}
+
+/* Ledger tables */
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{
+  text-align:left;font-family:var(--font-display);font-weight:600;font-size:12px;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);
+  padding:7px 10px;border-bottom:1.5px solid var(--ink);
+}
+th.num,td.num{text-align:right}
+td{
+  padding:7px 10px;border-bottom:1px solid var(--line);
+  font-variant-numeric:tabular-nums;
+}
+td.num{font-family:var(--font-data);font-size:13.5px}
+tr.total td{
+  border-top:3px double var(--ink);border-bottom:none;
+  font-weight:700;background:#F6F8F4;
+}
+tr.total td.num{font-family:var(--font-data)}
+.tbl-note{font-size:12.5px;color:var(--ink-soft);margin-top:6px}
+
+/* Comparison bars */
+.bars{margin-top:8px}
+.bar-row{display:grid;grid-template-columns:130px 1fr;gap:10px;align-items:center;margin:9px 0}
+.bar-row .blabel{font-size:13px;font-weight:600}
+.bar-pair{display:flex;flex-direction:column;gap:3px}
+.bar{height:13px;border-radius:3px;position:relative;min-width:2px}
+.bar.proposed{background:var(--oasis)}
+.bar.baseline{
+  background:repeating-linear-gradient(45deg,#B9C2B8 0 4px,#E4E8E1 4px 8px);
+  border:1px solid var(--line-strong);
+}
+.bar .bval{
+  position:absolute;left:calc(100% + 7px);top:50%;transform:translateY(-50%);
+  font-family:var(--font-data);font-size:11.5px;color:var(--ink-soft);white-space:nowrap;
+}
+.bar-key{display:flex;gap:18px;font-size:12.5px;color:var(--ink-soft);margin:4px 0 2px 140px}
+.bar-key .k{display:inline-flex;align-items:center;gap:6px}
+.bar-key .sw{width:14px;height:11px;border-radius:2px;display:inline-block}
+.bar-key .sw.p{background:var(--oasis)}
+.bar-key .sw.b{background:repeating-linear-gradient(45deg,#B9C2B8 0 4px,#E4E8E1 4px 8px);border:1px solid var(--line-strong)}
+
+/* Inputs summary */
+.inputs-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px 28px;font-size:13px}
+.inputs-grid .kv{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dotted var(--line-strong);padding:4px 0}
+.inputs-grid .kv .k{color:var(--ink-soft)}
+.inputs-grid .kv .v{font-family:var(--font-data);font-size:12.5px;text-align:right}
+
+/* Disclaimer */
+.disclaimer{
+  margin-top:34px;padding-top:16px;border-top:1px solid var(--line-strong);
+  font-size:12px;color:var(--ink-soft);
+}
+.disclaimer h4{font-family:var(--font-display);font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);margin-bottom:6px}
+.disclaimer ul{padding-left:18px;margin:6px 0}
+.disclaimer p{margin:5px 0}
+
+/* Footer */
+.colophon{
+  text-align:center;margin-top:30px;font-family:var(--font-data);
+  font-size:11.5px;color:var(--ink-soft);
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width:680px){
+  .grid,.inputs-grid{grid-template-columns:1fr}
+  .bar-row{grid-template-columns:1fr}
+  .bar-key{margin-left:0}
+  .bar .bval{position:static;transform:none;margin-left:6px}
+  .bar{display:flex;align-items:center}
+  .report-head .rmeta{text-align:left}
+}
+
+/* ---------- Print ---------- */
+@media print{
+  body{background:#fff;padding:0;font-size:12px}
+  .no-print{display:none!important}
+  .sheet{border:none;box-shadow:none;padding:0;border-radius:0}
+  #results-section{display:block!important;margin-top:0}
+  .stamp,.bar,.bar-key .sw,tr.total td{
+    print-color-adjust:exact;-webkit-print-color-adjust:exact;
+  }
+  .rsec{break-after:avoid}
+  table,.verdict,.alert{break-inside:avoid}
+  a{color:inherit;text-decoration:none}
+}
+</style>
 </head>
-<body class="bg-gray-50">
+<body>
+<div class="wrap">
 
-    <div class="container mx-auto p-4 sm:p-6 lg:p-8 max-w-4xl">
-        <!-- Header -->
-        <div class="text-center mb-6">
-            <h1 class="text-4xl font-extrabold text-gray-800">Oasis Energy Estimator</h1>
-            <p class="text-lg text-gray-600 mt-1">Preliminary R405 Load Calculator for Florida Projects</p>
+  <!-- ================= Masthead ================= -->
+  <header class="masthead no-print">
+    <div class="brand-rule"></div>
+    <div class="eyebrow">Oasis Engineering</div>
+    <h1>Energy Estimator</h1>
+    <p class="sub">Preliminary load &amp; compliance screening for Florida residential projects, modeled on the FBC&nbsp;2023 (8th&nbsp;Ed.) R405 Simulated Performance Alternative and ACCA Manual&nbsp;J principles.</p>
+    <div class="meta-chips">
+      <span class="chip">v2.0</span>
+      <span class="chip">FBC 2023 · R405</span>
+      <span class="chip">Manual J (8th Ed.) basis</span>
+      <span class="chip">Preliminary — not for permitting</span>
+    </div>
+  </header>
+
+  <!-- ================= Instructions ================= -->
+  <details class="howto no-print">
+    <summary>Instructions &amp; code basis <span class="tw">▼</span></summary>
+    <div class="howto-body">
+      <p><strong>How to use this tool:</strong></p>
+      <ol>
+        <li><strong>Enter project data.</strong> The form is pre-filled with typical Florida values. Hints below each field explain what's expected.</li>
+        <li><strong>Calculate.</strong> The report shows a preliminary EPL compliance score, a Manual&nbsp;S-style HVAC sizing check, annual energy breakdown, and peak load summary.</li>
+        <li><strong>Save, load, or print.</strong> Save inputs to a JSON file, reload a saved project later, or print a clean PDF report that documents every input and assumption.</li>
+      </ol>
+      <p><strong>Code basis:</strong> simplified algebraic models based on the principles of FBC 2023 Energy Conservation §R405 (Simulated Performance Alternative), 2021 IECC prescriptive baselines (Table&nbsp;R402.1.3, including the mass-wall path for CBS construction), and ACCA Manual&nbsp;J peak-load methodology. Baseline HVAC equipment is set at the current federal minimums (SEER2&nbsp;14.3 / HSPF2&nbsp;7.5). Intended for preliminary estimation only.</p>
+    </div>
+  </details>
+
+  <!-- ================= Input form ================= -->
+  <div class="sheet no-print" id="input-sheet">
+    <form id="energy-form" novalidate>
+
+      <fieldset>
+        <div class="legend"><span class="num">01</span><span class="name">Project</span></div>
+        <div class="grid">
+          <div class="field">
+            <label for="address">Project address</label>
+            <input type="text" id="address" value="123 Main St, Anytown, FL" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="climateZone">Climate zone</label>
+            <select id="climateZone">
+              <option value="2" selected>CZ 2 — North &amp; Central Florida</option>
+              <option value="1">CZ 1 — South Florida</option>
+            </select>
+            <p class="hint">CZ 1 ≈ Miami-Dade, Broward, Monroe, coastal SW FL. Everything else is CZ 2.</p>
+          </div>
         </div>
+      </fieldset>
 
-        <!-- Instructions Section -->
-        <div class="bg-white p-5 rounded-lg shadow-md border border-gray-200 mb-6 no-print">
-            <details>
-                <summary class="font-semibold text-lg text-indigo-700 flex justify-between items-center">
-                    <span>Instructions & Code Basis</span>
-                    <svg class="w-5 h-5 transition-transform transform" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
-                </summary>
-                <div class="mt-4 text-gray-600 text-sm space-y-3">
-                    <p><strong class="font-semibold text-gray-800">How to Use This Tool:</strong></p>
-                    <ol class="list-decimal list-inside space-y-2 pl-2">
-                        <li><strong>Enter Project Data:</strong> Fill in all the fields below with your project's specifications. The form is pre-filled with common values to get you started.</li>
-                        <li><strong>Calculate Results:</strong> Click the "Calculate Results" button at the bottom of the form.</li>
-                        <li><strong>Review Your Report:</strong> The tool will instantly generate a report showing your EPL compliance score, an HVAC sizing check, and a detailed load calculation summary.</li>
-                        <li><strong>Save or Print:</strong> Use the buttons at the bottom of the report to save a JSON file of your inputs or print a clean, PDF-ready version of the report.</li>
-                    </ol>
-                    <p><strong class="font-semibold text-gray-800">Code Basis:</strong></p>
-                    <p>This calculator uses simplified equations based on the principles of the <strong class="text-gray-900">Florida Building Code, 8th Edition (2023), Energy Conservation, Section R405 (Simulated Performance Alternative)</strong> and ACCA Manual J. It is intended for preliminary estimation only.</p>
-                </div>
-            </details>
+      <fieldset>
+        <div class="legend"><span class="num">02</span><span class="name">Geometry</span></div>
+        <div class="grid">
+          <div class="field">
+            <label for="cfa">Conditioned floor area (ft²)</label>
+            <input type="number" id="cfa" value="1800" min="100" max="20000" step="1" required>
+          </div>
+          <div class="field">
+            <label for="ceilingHeight">Average ceiling height (ft)</label>
+            <input type="number" id="ceilingHeight" value="8" min="6" max="20" step="0.1" required>
+          </div>
+          <div class="field">
+            <label for="wallArea">Gross exterior wall area (ft²)</label>
+            <input type="number" id="wallArea" value="1200" min="100" max="20000" step="1" required>
+            <p class="hint">Include windows &amp; doors — net opaque wall is computed automatically.</p>
+          </div>
+          <div class="field">
+            <label for="roofArea">Roof / ceiling area (ft²)</label>
+            <input type="number" id="roofArea" value="1800" min="100" max="20000" step="1" required>
+          </div>
+          <div class="field">
+            <label for="bedrooms">Bedrooms</label>
+            <input type="number" id="bedrooms" value="3" min="1" max="12" step="1" required>
+            <p class="hint">Occupancy is taken as bedrooms + 1 per Manual J.</p>
+          </div>
         </div>
+      </fieldset>
 
-
-        <!-- Input Form -->
-        <div id="input-form" class="bg-white p-6 rounded-lg shadow-md">
-            <form id="energy-form">
-                <fieldset class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <legend class="text-xl font-semibold text-gray-900 w-full col-span-1 md:col-span-2 mb-4 border-b pb-2">Project Information</legend>
-                    <div class="input-group">
-                        <label for="address">Project Address</label>
-                        <input type="text" id="address" value="123 Main St, Anytown, FL">
-                    </div>
-                    <div class="input-group">
-                        <label for="climateZone">Climate Zone</label>
-                        <select id="climateZone">
-                            <option value="2" selected>CZ 2 (North/Central FL)</option>
-                            <option value="1">CZ 1 (South FL)</option>
-                        </select>
-                    </div>
-                </fieldset>
-
-                <fieldset class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-                    <legend class="text-xl font-semibold text-gray-900 w-full col-span-1 md:col-span-2 mb-4 border-b pb-2">Building Geometry</legend>
-                    <div class="input-group">
-                        <label for="cfa">Conditioned Floor Area (ft²)</label>
-                        <input type="number" id="cfa" value="1800" min="100" required>
-                    </div>
-                    <div class="input-group">
-                        <label for="ceilingHeight">Average Ceiling Height (ft)</label>
-                        <input type="number" id="ceilingHeight" value="8" min="6" required>
-                    </div>
-                     <div class="input-group">
-                        <label for="wallArea">Gross Wall Area (ft²)</label>
-                        <input type="number" id="wallArea" value="1200" min="100" required>
-                    </div>
-                    <div class="input-group">
-                        <label for="roofArea">Roof/Ceiling Area (ft²)</label>
-                        <input type="number" id="roofArea" value="1800" min="100" required>
-                    </div>
-                    <div class="input-group">
-                        <label for="bedrooms">Number of Bedrooms</label>
-                        <input type="number" id="bedrooms" value="3" min="1" required>
-                    </div>
-                </fieldset>
-
-                <fieldset class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-                    <legend class="text-xl font-semibold text-gray-900 w-full col-span-1 md:col-span-2 mb-4 border-b pb-2">Envelope Components</legend>
-                     <div class="input-group">
-                        <label for="wallRValue">Wall Insulation (R-Value)</label>
-                        <input type="number" id="wallRValue" value="4" step="0.1" min="0.1" required>
-                    </div>
-                    <div class="input-group">
-                        <label for="ceilingRValue">Ceiling Insulation (R-Value)</label>
-                        <input type="number" id="ceilingRValue" value="30" step="0.1" min="1" required>
-                    </div>
-                    <div class="input-group">
-                        <label for="windowArea">Total Window Area (ft²)</label>
-                        <input type="number" id="windowArea" value="200" min="0" required>
-                    </div>
-                    <div class="input-group">
-                        <label for="windowUValue">Window U-Value</label>
-                        <input type="number" id="windowUValue" value="0.40" step="0.01" min="0.1" required>
-                    </div>
-                     <div class="input-group">
-                        <label for="windowSHGC">Window SHGC</label>
-                        <input type="number" id="windowSHGC" value="0.25" step="0.01" min="0.1" required>
-                    </div>
-                    <div class="input-group">
-                        <label for="doorArea">Total Door Area (ft²)</label>
-                        <input type="number" id="doorArea" value="40" min="0" required>
-                    </div>
-                    <!-- NEW: Door U-Value Input -->
-                    <div class="input-group">
-                        <label for="doorUValue">Door U-Value</label>
-                        <input type="number" id="doorUValue" value="0.40" step="0.01" min="0.1" required>
-                    </div>
-                    <!-- NEW: Floor Inputs -->
-                    <div class="input-group">
-                        <label for="floorType">Floor Type</label>
-                        <select id="floorType">
-                            <option value="slab" selected>Slab-on-Grade</option>
-                            <option value="raised">Raised/Wood Frame</option>
-                        </select>
-                    </div>
-                     <div class="input-group" id="floor-r-value-group">
-                        <label for="floorRValue">Floor Insulation (R-Value)</label>
-                        <input type="number" id="floorRValue" value="0" step="0.1" min="0" required>
-                    </div>
-                </fieldset>
-
-                <fieldset class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-                    <legend class="text-xl font-semibold text-gray-900 w-full col-span-1 md:col-span-2 mb-4 border-b pb-2">Systems</legend>
-                     <div class="input-group">
-                        <label for="ach50">Air Infiltration (ACH50)</label>
-                        <input type="number" id="ach50" value="5" step="0.1" min="1" required>
-                    </div>
-                    <!-- NEW: Ventilation Input -->
-                    <div class="input-group">
-                        <label for="ventCFM">Mechanical Ventilation (CFM)</label>
-                        <input type="number" id="ventCFM" value="0" step="1" min="0" required>
-                    </div>
-                    <div class="input-group">
-                        <label for="ductLocation">Duct Location</label>
-                        <select id="ductLocation">
-                            <option value="attic" selected>Attic</option>
-                            <option value="conditioned">Conditioned Space</option>
-                        </select>
-                    </div>
-                    <div class="input-group">
-                        <label for="seer2">HVAC Cooling (SEER2)</label>
-                        <input type="number" id="seer2" value="15" step="0.1" min="14" required>
-                    </div>
-                    <div class="input-group">
-                        <label for="hspf2">HVAC Heating (HSPF2)</label>
-                        <input type="number" id="hspf2" value="8.5" step="0.1" min="8.2" required>
-                    </div>
-                    <div class="input-group">
-                        <label for="coolCapacity">HVAC Cooling Capacity (Btuh)</label>
-                        <input type="number" id="coolCapacity" value="24000" step="100" min="0" required>
-                    </div>
-                    <!-- NEW: Water Heater Input -->
-                    <div class="input-group md:col-span-2">
-                        <label for="waterHeaterEF">Water Heater Energy Factor (EF)</label>
-                        <input type="number" id="waterHeaterEF" value="0.95" step="0.01" min="0.5" required>
-                    </div>
-                </fieldset>
-
-                <div class="mt-8 p-4 bg-slate-50 border rounded-lg">
-                    <button type="button" id="calculate-btn" class="btn btn-primary btn-full">Calculate Results</button>
-                </div>
-            </form>
+      <fieldset>
+        <div class="legend"><span class="num">03</span><span class="name">Envelope</span></div>
+        <div class="grid">
+          <div class="field">
+            <label for="wallType">Wall construction</label>
+            <select id="wallType">
+              <option value="mass" selected>Concrete block / mass (typical FL)</option>
+              <option value="frame">Wood frame</option>
+            </select>
+            <p class="hint">Sets the code baseline: mass walls compare to R-4; frame walls to R-13.</p>
+          </div>
+          <div class="field">
+            <label for="wallRValue">Wall insulation (R-value)</label>
+            <input type="number" id="wallRValue" value="4.1" min="0" max="60" step="0.1" required>
+            <p class="hint">Insulation only — air films and finishes are added internally.</p>
+          </div>
+          <div class="field">
+            <label for="ceilingRValue">Ceiling insulation (R-value)</label>
+            <input type="number" id="ceilingRValue" value="30" min="1" max="80" step="0.1" required>
+          </div>
+          <div class="field">
+            <label for="windowArea">Total window area (ft²)</label>
+            <input type="number" id="windowArea" value="200" min="0" max="10000" step="1" required>
+          </div>
+          <div class="field">
+            <label for="windowUValue">Window U-factor</label>
+            <input type="number" id="windowUValue" value="0.40" min="0.1" max="1.3" step="0.01" required>
+          </div>
+          <div class="field">
+            <label for="windowSHGC">Window SHGC</label>
+            <input type="number" id="windowSHGC" value="0.25" min="0.1" max="0.9" step="0.01" required>
+          </div>
+          <div class="field">
+            <label for="windowOrientation">Glazing orientation mix</label>
+            <select id="windowOrientation">
+              <option value="even" selected>Evenly distributed (typical)</option>
+              <option value="eastwest">Mostly east / west</option>
+              <option value="south">Mostly south</option>
+              <option value="north">Mostly north or well shaded</option>
+            </select>
+            <p class="hint">Sets the peak solar gain factor for the cooling load.</p>
+          </div>
+          <div class="field">
+            <label for="doorArea">Total opaque door area (ft²)</label>
+            <input type="number" id="doorArea" value="40" min="0" max="500" step="1" required>
+          </div>
+          <div class="field">
+            <label for="doorUValue">Door U-factor</label>
+            <input type="number" id="doorUValue" value="0.40" min="0.1" max="1.0" step="0.01" required>
+          </div>
+          <div class="field">
+            <label for="floorType">Floor type</label>
+            <select id="floorType">
+              <option value="slab" selected>Slab-on-grade</option>
+              <option value="raised">Raised / wood frame</option>
+            </select>
+            <p class="hint">Slab edge heat loss is estimated from floor area for heating.</p>
+          </div>
+          <div class="field" id="floor-r-field" hidden>
+            <label for="floorRValue">Floor insulation (R-value)</label>
+            <input type="number" id="floorRValue" value="13" min="0" max="40" step="0.1">
+            <p class="hint">R-0 is treated as an uninsulated assembly, not a perfect one.</p>
+          </div>
         </div>
+      </fieldset>
 
-        <!-- Results Section (Initially hidden) -->
-        <div id="results-section" class="hidden mt-8">
-            <div id="print-section">
-                <div class="result-card">
-                    <h2 class="text-2xl font-bold text-center text-gray-800 mb-4">Compliance Report</h2>
-                    <p class="text-center text-gray-500 mb-6" id="report-date"></p>
-
-                    <!-- Compliance Summary -->
-                     <div class="text-center p-4 rounded-lg border" id="compliance-summary-box">
-                        <p class="text-lg font-medium text-gray-700">Compliance Status:</p>
-                        <p class="text-4xl font-bold" id="epl-result">--</p>
-                        <p class="text-md text-gray-600 mt-1" id="epl-score-text"></p>
-                    </div>
-
-                    <!-- HVAC Sizing (Manual S) Check -->
-                    <div id="hvac-sizing-check" class="alert-box hidden"></div>
-
-                    <!-- NEW: Annual Energy Use Breakdown -->
-                    <h3 class="text-xl font-semibold text-gray-900 mt-8 mb-2">Annual Energy Use Breakdown (kWh/yr)</h3>
-                     <div class="overflow-x-auto">
-                        <table class="w-full text-sm result-table mb-6">
-                            <thead>
-                                <tr class="bg-gray-100">
-                                    <th class="w-1/3">Energy Component</th>
-                                    <th>Proposed Design</th>
-                                    <th>Baseline Design</th>
-                                </tr>
-                            </thead>
-                            <tbody id="energy-table-body"></tbody>
-                        </table>
-                    </div>
-
-                    <!-- Load Calculation Summary -->
-                    <h3 class="text-xl font-semibold text-gray-900 mt-8 mb-2">Peak Load Calculation Summary (Btuh)</h3>
-                     <div class="overflow-x-auto">
-                        <table class="w-full text-sm result-table">
-                            <thead>
-                                <tr class="bg-gray-100">
-                                    <th class="w-1/3">Load Component</th>
-                                    <th>Proposed Design</th>
-                                    <th>Baseline Design</th>
-                                </tr>
-                            </thead>
-                            <tbody id="load-table-body"></tbody>
-                        </table>
-                    </div>
-
-                    <!-- Disclaimer for Print -->
-                    <div class="disclaimer-footer print-disclaimer">
-                        <h4>⚠️ LEGAL DISCLAIMER</h4>
-                        <p>This tool is provided for informational and preliminary design purposes only. It does not constitute official energy code compliance documentation under the Florida Building Code (FBC) or any AHJ (Authority Having Jurisdiction). This calculator simulates aspects of the R405 Simulated Performance Method and basic Manual J load calculations using public domain methods and conservative default values.</p>
-                        <p class="mt-2">It is not a substitute for:</p>
-                        <ul>
-                            <li>EnergyGauge-certified simulations</li>
-                            <li>HERS Rater or PE-signed energy reports</li>
-                            <li>Manual S equipment selection</li>
-                            <li>Required blower door or duct leakage test results</li>
-                        </ul>
-                        <p class="mt-2">Users assume all liability for interpretation, submission, or construction based on this tool.</p>
-                    </div>
-                </div>
-            </div>
-            <!-- UPDATED: Button Box for Report Actions -->
-            <div class="no-print mt-8 p-6 bg-slate-100 rounded-xl shadow-md border">
-                <h3 class="text-center font-bold text-gray-700 mb-4">Report Actions</h3>
-                <div class="flex flex-col sm:flex-row gap-4 justify-center">
-                     <button type="button" id="save-btn" class="btn btn-secondary w-full sm:w-auto">Save Project (JSON)</button>
-                     <button type="button" id="print-btn" class="btn btn-secondary w-full sm:w-auto">Print Report (PDF)</button>
-                </div>
-            </div>
+      <fieldset>
+        <div class="legend"><span class="num">04</span><span class="name">Systems</span></div>
+        <div class="grid">
+          <div class="field">
+            <label for="ach50">Air infiltration (ACH50)</label>
+            <input type="number" id="ach50" value="5" min="0.5" max="15" step="0.1" required>
+            <p class="hint">Blower-door result. FBC requires ≤ 5.0 with testing.</p>
+          </div>
+          <div class="field">
+            <label for="ventCFM">Mechanical ventilation (CFM, continuous)</label>
+            <input type="number" id="ventCFM" value="0" min="0" max="500" step="1" required>
+          </div>
+          <div class="field">
+            <label for="ductLocation">Duct location</label>
+            <select id="ductLocation">
+              <option value="attic" selected>Attic (unconditioned)</option>
+              <option value="conditioned">Conditioned space</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="coolCapacity">Cooling capacity (Btuh)</label>
+            <input type="number" id="coolCapacity" value="24000" min="6000" max="120000" step="1000" required>
+            <p class="hint">Nominal sizes run in 6,000 Btuh (half-ton) steps.</p>
+          </div>
+          <div class="field">
+            <label for="seer2">Cooling efficiency (SEER2)</label>
+            <input type="number" id="seer2" value="15" min="13" max="30" step="0.1" required>
+          </div>
+          <div class="field">
+            <label for="hspf2">Heating efficiency (HSPF2)</label>
+            <input type="number" id="hspf2" value="8.5" min="6" max="14" step="0.1" required>
+          </div>
+          <div class="field span2">
+            <label for="waterHeaterEF">Water heater efficiency (UEF / EF)</label>
+            <input type="number" id="waterHeaterEF" value="0.95" min="0.5" max="4.5" step="0.01" required>
+            <p class="hint">Electric resistance ≈ 0.92–0.95 · heat pump water heater ≈ 3.0–4.0.</p>
+          </div>
         </div>
+      </fieldset>
 
-        <!-- Disclaimer for Web View -->
-        <div class="disclaimer-footer no-print" id="web-disclaimer">
-            <h4>⚠️ LEGAL DISCLAIMER</h4>
-            <p>This tool is provided for informational and preliminary design purposes only. It does not constitute official energy code compliance documentation under the Florida Building Code (FBC) or any AHJ (Authority Having Jurisdiction). This calculator simulates aspects of the R405 Simulated Performance Method and basic Manual J load calculations using public domain methods and conservative default values.</p>
-            <p class="mt-2">It is not a substitute for:</p>
-            <ul>
-                <li>EnergyGauge-certified simulations</li>
-                <li>HERS Rater or PE-signed energy reports</li>
-                <li>Manual S equipment selection</li>
-                <li>Required blower door or duct leakage test results</li>
-            </ul>
-            <p class="mt-2">Users assume all liability for interpretation, submission, or construction based on this tool.</p>
+      <p class="form-error" id="form-error" role="alert"></p>
+
+      <div class="actions">
+        <button type="button" id="calculate-btn" class="btn-primary">Calculate results</button>
+        <button type="button" id="load-btn" class="btn-ghost">Load project (JSON)</button>
+        <input type="file" id="load-input" accept=".json,application/json" hidden>
+      </div>
+    </form>
+  </div>
+
+  <!-- ================= Results ================= -->
+  <div id="results-section">
+    <div class="sheet" id="print-section">
+
+      <div class="report-head">
+        <div>
+          <div class="eyebrow">Oasis Engineering · Energy Estimator v2.0</div>
+          <h2>Preliminary Compliance Report</h2>
         </div>
+        <div class="rmeta">
+          <div id="r-address"></div>
+          <div id="r-zone"></div>
+          <div id="r-date"></div>
+        </div>
+      </div>
+
+      <div class="verdict">
+        <div class="stamp" id="stamp">
+          <span class="big" id="stamp-word">—</span>
+          <span class="small">R405 · Preliminary</span>
+        </div>
+        <div class="score">
+          <div class="epl-label">EPL score (proposed ÷ baseline × 100)</div>
+          <div class="epl" id="epl-value">—</div>
+          <div class="margin" id="epl-margin"></div>
+        </div>
+      </div>
+
+      <div class="alert" id="hvac-alert" hidden></div>
+      <div class="alert warn" id="vent-alert" hidden></div>
+
+      <h3 class="rsec">Annual energy (kWh/yr)</h3>
+      <div class="bar-key no-print">
+        <span class="k"><span class="sw p"></span>Proposed</span>
+        <span class="k"><span class="sw b"></span>Code baseline</span>
+      </div>
+      <div class="bars no-print" id="energy-bars"></div>
+      <table>
+        <thead><tr><th>Component</th><th class="num">Proposed</th><th class="num">Baseline</th><th class="num">Δ</th></tr></thead>
+        <tbody id="energy-table"></tbody>
+      </table>
+
+      <h3 class="rsec">Peak cooling load (Btuh)</h3>
+      <table>
+        <thead><tr><th>Load component</th><th class="num">Proposed</th><th class="num">Baseline</th></tr></thead>
+        <tbody id="cool-table"></tbody>
+      </table>
+
+      <h3 class="rsec">Peak heating load (Btuh)</h3>
+      <table>
+        <thead><tr><th>Load component</th><th class="num">Proposed</th><th class="num">Baseline</th></tr></thead>
+        <tbody id="heat-table"></tbody>
+      </table>
+
+      <h3 class="rsec">Inputs &amp; assumptions of record</h3>
+      <div class="inputs-grid" id="inputs-summary"></div>
+      <p class="tbl-note" id="assumptions-note"></p>
+
+      <div class="disclaimer">
+        <h4>⚠ Legal disclaimer</h4>
+        <p>This tool is provided for informational and preliminary design purposes only. It does not constitute official energy code compliance documentation under the Florida Building Code (FBC) or any Authority Having Jurisdiction (AHJ). This calculator simulates aspects of the R405 Simulated Performance Method and basic Manual J load calculations using simplified public-domain methods and conservative default values.</p>
+        <p>It is not a substitute for:</p>
+        <ul>
+          <li>EnergyGauge-certified simulations</li>
+          <li>HERS Rater or PE-signed energy reports</li>
+          <li>Manual S equipment selection</li>
+          <li>Required blower door or duct leakage test results</li>
+        </ul>
+        <p>Users assume all liability for interpretation, submission, or construction based on this tool.</p>
+      </div>
     </div>
 
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const calculateBtn = document.getElementById('calculate-btn');
-            const printBtn = document.getElementById('print-btn');
-            const saveBtn = document.getElementById('save-btn');
-            const floorTypeSelect = document.getElementById('floorType');
-            const floorRValueGroup = document.getElementById('floor-r-value-group');
-            
-            calculateBtn.addEventListener('click', calculateAndDisplayResults);
-            printBtn.addEventListener('click', () => window.print());
-            saveBtn.addEventListener('click', saveInputsToJson);
+    <div class="actions no-print" style="margin-top:18px">
+      <button type="button" id="save-btn" class="btn-ghost">Save project (JSON)</button>
+      <button type="button" id="print-btn" class="btn-ghost">Print report (PDF)</button>
+      <button type="button" id="edit-btn" class="btn-ghost">Back to inputs</button>
+    </div>
+  </div>
 
-            // Show/hide floor R-value based on type
-            floorTypeSelect.addEventListener('change', () => {
-                floorRValueGroup.style.display = floorTypeSelect.value === 'raised' ? 'block' : 'none';
-            });
-            floorRValueGroup.style.display = 'none'; // Initially hide
+  <p class="colophon no-print">Oasis Energy Estimator v2.0 · MIT License · windcalculations.com</p>
+</div>
 
-            // Toggle for instructions
-            const details = document.querySelector("details");
-            details.addEventListener("toggle", event => {
-                const svg = details.querySelector("svg");
-                if (details.open) {
-                    svg.style.transform = "rotate(180deg)";
-                } else {
-                    svg.style.transform = "";
-                }
-            });
+<script id="oasis-engine">
+/* ============================================================
+   Oasis Energy Estimator v2.0 — calculation engine
+   Pure functions, no DOM. Exposed as OasisEngine for testing.
+   ============================================================ */
+const OasisEngine = (() => {
 
-            function getInputs() {
-                return {
-                    address: document.getElementById('address').value,
-                    climateZone: parseInt(document.getElementById('climateZone').value),
-                    cfa: parseFloat(document.getElementById('cfa').value),
-                    ceilingHeight: parseFloat(document.getElementById('ceilingHeight').value),
-                    wallArea: parseFloat(document.getElementById('wallArea').value),
-                    roofArea: parseFloat(document.getElementById('roofArea').value),
-                    bedrooms: parseInt(document.getElementById('bedrooms').value),
-                    wallRValue: parseFloat(document.getElementById('wallRValue').value),
-                    ceilingRValue: parseFloat(document.getElementById('ceilingRValue').value),
-                    windowArea: parseFloat(document.getElementById('windowArea').value),
-                    windowUValue: parseFloat(document.getElementById('windowUValue').value),
-                    windowSHGC: parseFloat(document.getElementById('windowSHGC').value),
-                    doorArea: parseFloat(document.getElementById('doorArea').value),
-                    doorUValue: parseFloat(document.getElementById('doorUValue').value), // NEW
-                    floorType: document.getElementById('floorType').value, // NEW
-                    floorRValue: parseFloat(document.getElementById('floorRValue').value), // NEW
-                    ach50: parseFloat(document.getElementById('ach50').value),
-                    ventCFM: parseFloat(document.getElementById('ventCFM').value), // NEW
-                    ductLocation: document.getElementById('ductLocation').value,
-                    seer2: parseFloat(document.getElementById('seer2').value),
-                    hspf2: parseFloat(document.getElementById('hspf2').value),
-                    coolCapacity: parseFloat(document.getElementById('coolCapacity').value),
-                    waterHeaterEF: parseFloat(document.getElementById('waterHeaterEF').value) // NEW
-                };
-            }
+  const C = {
+    climate: {
+      1: { label: 'CZ 1 — South Florida',          coolDB: 92, heatDB: 46, indoorDB: 75,
+           grainsDelta: 50, eflhCool: 2500, eflhHeat: 350, dhwInletF: 77,
+           baselineWindowU: 0.50 },
+      2: { label: 'CZ 2 — North & Central Florida', coolDB: 91, heatDB: 37, indoorDB: 75,
+           grainsDelta: 42, eflhCool: 2000, eflhHeat: 600, dhwInletF: 72,
+           baselineWindowU: 0.40 }
+    },
+    // Code baseline (2021 IECC Table R402.1.3, CZ 1–2; federal-minimum equipment)
+    baseline: {
+      ceilingR: 30,
+      wallR: { frame: 13, mass: 4 },
+      floorR: 13,
+      windowSHGC: 0.25,
+      doorU: 0.40,
+      ach50: 5,
+      seer2: 14.3,
+      hspf2: 7.5,
+      waterHeaterEF: 0.95
+    },
+    // Added assembly resistance (air films + finish layers), so an
+    // insulation R of 0 still yields a realistic, finite U-factor.
+    assemblyR: { wallFrame: 2.1, wallMass: 2.8, ceiling: 1.7, floor: 3.5 },
+    // Peak solar gain factor (Btuh/ft² of glass, before SHGC) by orientation mix,
+    // orientation-averaged at the afternoon cooling peak, ~26–28°N latitude.
+    solarFactor: { even: 90, eastwest: 130, south: 80, north: 55 },
+    roofCLTD: 36,          // ceiling under vented attic, cooling ΔT equivalent
+    nFactor: 20,           // ACH50 → natural CFM divisor (FL, avg shielding)
+    ductLossFactor: 0.15,  // ducts in unconditioned attic
+    internal: { applianceSensible: 1200, occSensible: 230, occLatent: 200 }, // Manual J defaults
+    slabF: 0.73,           // Btu/h·ft·°F, uninsulated slab edge
+    dhw: { gpdBase: 14, gpdPerBR: 4.67, setpointF: 120 },  // Building America draw profile
+    misc: { lightingPerSF: 0.30, applianceBase: 1800, appliancePerSF: 0.40 }, // kWh/yr, identical in both designs
+    sizing: { minFrac: 0.95, maxFrac: 1.15, nominalStep: 6000 },             // Manual S-style band
+    vent: { cfaCoef: 0.01, perPerson: 7.5 }   // whole-house rate ≈ 0.01·CFA + 7.5·(BR+1)
+  };
 
-            function saveInputsToJson() {
-                const inputs = getInputs();
-                const blob = new Blob([JSON.stringify(inputs, null, 2)], { type: "application/json" });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = 'oasis-energy-estimator-project.json';
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
-            }
+  function buildSpec(inputs, isBaseline) {
+    const wallAssembly = inputs.wallType === 'mass' ? C.assemblyR.wallMass : C.assemblyR.wallFrame;
+    const wallInsul    = isBaseline ? C.baseline.wallR[inputs.wallType] : inputs.wallRValue;
+    const ceilInsul    = isBaseline ? C.baseline.ceilingR : inputs.ceilingRValue;
+    const floorInsul   = isBaseline ? C.baseline.floorR   : inputs.floorRValue;
+    const clim         = C.climate[inputs.climateZone];
+    return {
+      wallU:    1 / (wallInsul + wallAssembly),
+      ceilingU: 1 / (ceilInsul + C.assemblyR.ceiling),
+      floorU:   1 / (floorInsul + C.assemblyR.floor),
+      windowU:  isBaseline ? clim.baselineWindowU : inputs.windowUValue,
+      windowSHGC: isBaseline ? C.baseline.windowSHGC : inputs.windowSHGC,
+      doorU:    isBaseline ? C.baseline.doorU : inputs.doorUValue,
+      ach50:    isBaseline ? C.baseline.ach50 : inputs.ach50,
+      ventCFM:  inputs.ventCFM, // R405: ventilation matches proposed design
+      // Baseline ducts assumed in attic (R405 reference); proposed per design.
+      ductLoss: (isBaseline || inputs.ductLocation === 'attic') ? C.ductLossFactor : 0,
+      solarF:   C.solarFactor[inputs.windowOrientation] || C.solarFactor.even
+    };
+  }
 
-            function calculateAndDisplayResults() {
-                const inputs = getInputs();
-                
-                const constants = {
-                    // Climate data
-                    cz2: { coolDB: 91, heatDB: 37, indoorDB: 75, grainsDelta: 20, eflhCool: 2000, eflhHeat: 600 },
-                    cz1: { coolDB: 92, heatDB: 46, indoorDB: 75, grainsDelta: 20, eflhCool: 2500, eflhHeat: 400 },
-                    // Baseline specs from FBC R405.3
-                    baseline: {
-                        ceilingR: 30,
-                        wallR: 13,
-                        floorR: 19, // For raised floors
-                        windowU: 0.40,
-                        windowSHGC: 0.25,
-                        doorU: 0.40,
-                        ach50: 5,
-                        ductR: 8,
-                        seer2: 14.0,
-                        hspf2: 8.2,
-                        waterHeaterEF: 0.95
-                    },
-                    // Physics & Manual J constants
-                    roofCoolDeltaT: 36,
-                    ductLossFactor: 0.15,
-                    SHGF: 175, // Btuh/ft², average solar heat gain factor for peak load
-                    occupantLatentLoad: 200 // Btuh/person
-                };
+  function computeLoads(inputs, spec) {
+    const clim = C.climate[inputs.climateZone];
+    const coolDT = clim.coolDB - clim.indoorDB;
+    const heatDT = clim.indoorDB - clim.heatDB;
+    const occupants = inputs.bedrooms + 1;
+    const netWallArea = Math.max(0, inputs.wallArea - inputs.windowArea - inputs.doorArea);
+    const volume = inputs.cfa * inputs.ceilingHeight;
+    const naturalCFM = (spec.ach50 * volume / 60) / C.nFactor;
+    const L = { occupants, netWallArea, naturalCFM };
 
-                const design = inputs.climateZone === 1 ? constants.cz1 : constants.cz2;
-                const coolDeltaT = design.coolDB - design.indoorDB;
-                const heatDeltaT = design.indoorDB - design.heatDB;
+    /* ---- Cooling (Btuh) ---- */
+    L.ceilingCond = spec.ceilingU * inputs.roofArea * C.roofCLTD;
+    L.wallCond    = spec.wallU * netWallArea * coolDT;
+    L.windowCond  = spec.windowU * inputs.windowArea * coolDT;
+    L.doorCond    = spec.doorU * inputs.doorArea * coolDT;
+    L.floorCond   = inputs.floorType === 'raised' ? spec.floorU * inputs.cfa * coolDT : 0;
+    L.solar       = spec.windowSHGC * inputs.windowArea * spec.solarF;
+    L.infilSensible = 1.1  * naturalCFM * coolDT;
+    L.infilLatent   = 0.68 * naturalCFM * clim.grainsDelta;
+    L.ventSensible  = 1.1  * spec.ventCFM * coolDT;
+    L.ventLatent    = 0.68 * spec.ventCFM * clim.grainsDelta;
+    L.internalSensible = C.internal.applianceSensible + occupants * C.internal.occSensible;
+    L.internalLatent   = occupants * C.internal.occLatent;
 
-                // Calculate peak loads for both designs
-                const proposedLoads = calculatePeakLoads(inputs, constants, design, coolDeltaT, heatDeltaT, false);
-                const baselineLoads = calculatePeakLoads(inputs, constants, design, coolDeltaT, heatDeltaT, true);
-                
-                // Calculate annual energy for both designs
-                const proposedEnergy = calculateAnnualEnergy(proposedLoads, inputs, design);
-                const baselineEnergy = calculateAnnualEnergy(baselineLoads, { ...inputs, seer2: constants.baseline.seer2, hspf2: constants.baseline.hspf2, waterHeaterEF: constants.baseline.waterHeaterEF }, design);
+    const sensBeforeDucts = L.ceilingCond + L.wallCond + L.windowCond + L.doorCond +
+      L.floorCond + L.solar + L.infilSensible + L.ventSensible + L.internalSensible;
+    L.ductGains     = sensBeforeDucts * spec.ductLoss;
+    L.totalSensible = sensBeforeDucts + L.ductGains;
+    L.totalLatent   = L.infilLatent + L.ventLatent + L.internalLatent;
+    L.totalCooling  = L.totalSensible + L.totalLatent;
 
-                // Calculate final EPL score
-                const eplScore = (proposedEnergy.total / baselineEnergy.total) * 100;
+    /* ---- Heating (Btuh) ---- */
+    L.h_ceiling = spec.ceilingU * inputs.roofArea * heatDT;
+    L.h_wall    = spec.wallU * netWallArea * heatDT;
+    L.h_window  = spec.windowU * inputs.windowArea * heatDT;
+    L.h_door    = spec.doorU * inputs.doorArea * heatDT;
+    L.h_floor   = inputs.floorType === 'raised' ? spec.floorU * inputs.cfa * heatDT : 0;
+    // Slab edge loss, perimeter estimated as a square footprint (single story)
+    L.slabPerimeter = inputs.floorType === 'slab' ? 4 * Math.sqrt(inputs.cfa) : 0;
+    L.h_slabEdge = C.slabF * L.slabPerimeter * heatDT;
+    L.h_infilVent = 1.1 * (naturalCFM + spec.ventCFM) * heatDT;
+    const heatBeforeDucts = L.h_ceiling + L.h_wall + L.h_window + L.h_door +
+      L.h_floor + L.h_slabEdge + L.h_infilVent;
+    L.h_ductLoss   = heatBeforeDucts * spec.ductLoss;
+    L.totalHeating = heatBeforeDucts + L.h_ductLoss;
 
-                updateUI(inputs, proposedLoads, baselineLoads, proposedEnergy, baselineEnergy, eplScore, constants);
-            }
+    return L;
+  }
 
-            function calculatePeakLoads(inputs, constants, design, coolDeltaT, heatDeltaT, isBaseline) {
-                // Determine which specs to use for the calculation
-                const spec = {
-                    wallU: 1 / (isBaseline ? constants.baseline.wallR : inputs.wallRValue),
-                    ceilingU: 1 / (isBaseline ? constants.baseline.ceilingR : inputs.ceilingRValue),
-                    floorU: 1 / (isBaseline ? constants.baseline.floorR : (inputs.floorRValue > 0 ? inputs.floorRValue : Infinity)),
-                    windowU: isBaseline ? constants.baseline.windowU : inputs.windowUValue,
-                    windowSHGC: isBaseline ? constants.baseline.windowSHGC : inputs.windowSHGC,
-                    doorU: isBaseline ? constants.baseline.doorU : inputs.doorUValue,
-                    ach50: isBaseline ? constants.baseline.ach50 : inputs.ach50,
-                    ventCFM: inputs.ventCFM, // Per R405, ventilation is same as proposed
-                    ductLoss: (isBaseline || inputs.ductLocation === 'attic') ? constants.ductLossFactor : 0,
-                };
+  function computeEnergy(loads, sys, inputs) {
+    const clim = C.climate[inputs.climateZone];
+    const E = {};
+    E.cooling = loads.totalCooling * clim.eflhCool / (sys.seer2 * 1000);
+    E.heating = loads.totalHeating * clim.eflhHeat / (sys.hspf2 * 1000);
+    // DHW: draw (gal/day) × 8.34 Btu/gal·°F × ΔT × 365, ÷ 3412 Btu/kWh ÷ EF
+    const gpd = C.dhw.gpdBase + C.dhw.gpdPerBR * inputs.bedrooms;
+    const dT  = C.dhw.setpointF - clim.dhwInletF;
+    E.dhw = (gpd * 8.34 * dT * 365) / 3412 / sys.waterHeaterEF;
+    E.lighting   = C.misc.lightingPerSF * inputs.cfa;
+    E.appliances = C.misc.applianceBase + C.misc.appliancePerSF * inputs.cfa;
+    E.total = E.cooling + E.heating + E.dhw + E.lighting + E.appliances;
+    return E;
+  }
 
-                const loads = {};
-                const occupants = inputs.bedrooms + 1;
-                
-                // --- COOLING LOADS (Btuh) ---
-                // Conduction Gains
-                loads.ceilingCond = spec.ceilingU * inputs.roofArea * constants.roofCoolDeltaT;
-                loads.wallCond = spec.wallU * inputs.wallArea * coolDeltaT;
-                loads.windowCond = spec.windowU * inputs.windowArea * coolDeltaT;
-                loads.doorCond = spec.doorU * inputs.doorArea * coolDeltaT;
-                loads.floorCond = (inputs.floorType === 'raised') ? spec.floorU * inputs.cfa * coolDeltaT : 0;
+  function checkSizing(capacity, coolLoad) {
+    const minOk = C.sizing.minFrac * coolLoad;
+    const pctMax = C.sizing.maxFrac * coolLoad;
+    const nextNominal = Math.ceil(coolLoad / C.sizing.nominalStep) * C.sizing.nominalStep;
+    const maxOk = Math.max(pctMax, nextNominal);
+    let status = 'ok', viaNominal = false;
+    if (capacity < minOk) status = 'under';
+    else if (capacity > maxOk) status = 'over';
+    else if (capacity > pctMax) viaNominal = true;
+    return {
+      status, viaNominal,
+      ratio: capacity / coolLoad,
+      tons: capacity / 12000,
+      loadTons: coolLoad / 12000,
+      minOk, maxOk, nextNominal
+    };
+  }
 
-                // Solar Gains (FIXED: using SHGF constant instead of arbitrary multiplier)
-                loads.solar = spec.windowSHGC * inputs.windowArea * constants.SHGF;
-                
-                // Infiltration & Ventilation Gains
-                const volume = inputs.cfa * inputs.ceilingHeight;
-                const naturalCFM = ((spec.ach50 * volume) / 60) / 20; // N-Factor approximation
-                loads.infilSensible = 1.1 * naturalCFM * coolDeltaT;
-                loads.infilLatent = 0.68 * naturalCFM * design.grainsDelta;
-                loads.ventSensible = 1.1 * spec.ventCFM * coolDeltaT;
-                loads.ventLatent = 0.68 * spec.ventCFM * design.grainsDelta;
+  function checkVentilation(inputs) {
+    if (inputs.ach50 < 5 && inputs.ventCFM <= 0) {
+      const cfm = C.vent.cfaCoef * inputs.cfa + C.vent.perPerson * (inputs.bedrooms + 1);
+      return { flagged: true, suggestedCFM: Math.round(cfm) };
+    }
+    return { flagged: false };
+  }
 
-                // Internal Gains
-                loads.internalSensible = 1600 + (occupants * 200) + 1200; // Base + occupants + appliances
-                loads.internalLatent = occupants * constants.occupantLatentLoad; // NEW: Latent from occupants
+  function evaluate(inputs) {
+    const pSpec = buildSpec(inputs, false);
+    const bSpec = buildSpec(inputs, true);
+    const proposed = { loads: computeLoads(inputs, pSpec) };
+    const baseline = { loads: computeLoads(inputs, bSpec) };
+    proposed.energy = computeEnergy(proposed.loads, inputs, inputs);
+    baseline.energy = computeEnergy(baseline.loads, {
+      seer2: C.baseline.seer2, hspf2: C.baseline.hspf2, waterHeaterEF: C.baseline.waterHeaterEF
+    }, inputs);
+    const epl = proposed.energy.total / baseline.energy.total * 100;
+    return {
+      proposed, baseline, epl,
+      pass: epl <= 100,
+      hvac: checkSizing(inputs.coolCapacity, proposed.loads.totalCooling),
+      vent: checkVentilation(inputs),
+      climate: C.climate[inputs.climateZone]
+    };
+  }
 
-                // Totals
-                const totalSensibleBeforeDucts = loads.ceilingCond + loads.wallCond + loads.windowCond + loads.doorCond + loads.floorCond + loads.solar + loads.infilSensible + loads.ventSensible + loads.internalSensible;
-                loads.ductGains = totalSensibleBeforeDucts * spec.ductLoss;
-                
-                loads.totalSensible = totalSensibleBeforeDucts + loads.ductGains;
-                loads.totalLatent = loads.infilLatent + loads.ventLatent + loads.internalLatent;
-                loads.totalCooling = loads.totalSensible + loads.totalLatent;
+  return { CONSTANTS: C, evaluate, buildSpec, computeLoads, computeEnergy, checkSizing, checkVentilation };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = OasisEngine;
+</script>
 
-                // --- HEATING LOAD (Btuh) ---
-                // Heat loss is conduction + infiltration/ventilation
-                const heatLossConduction = (spec.ceilingU * inputs.roofArea * heatDeltaT) +
-                                     (spec.wallU * inputs.wallArea * heatDeltaT) +
-                                     (spec.windowU * inputs.windowArea * heatDeltaT) +
-                                     (spec.doorU * inputs.doorArea * heatDeltaT) +
-                                     ((inputs.floorType === 'raised') ? spec.floorU * inputs.cfa * heatDeltaT : 0);
-                const heatLossInfilVent = 1.1 * (naturalCFM + spec.ventCFM) * heatDeltaT;
-                const totalHeatLossBeforeDucts = heatLossConduction + heatLossInfilVent;
-                loads.totalHeating = totalHeatLossBeforeDucts * (1 + spec.ductLoss); // Account for duct loss in heating too
+<script id="oasis-ui">
+/* ============================================================
+   UI wiring — validation, rendering, save/load/print
+   ============================================================ */
+document.addEventListener('DOMContentLoaded', () => {
+  const $ = id => document.getElementById(id);
+  const form = $('energy-form');
+  const fmt = n => Math.round(n).toLocaleString('en-US');
+  const fmt1 = n => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-                return loads;
-            }
+  const FIELDS = {
+    text:   ['address'],
+    select: ['climateZone', 'wallType', 'windowOrientation', 'floorType', 'ductLocation'],
+    int:    ['cfa', 'wallArea', 'roofArea', 'bedrooms', 'windowArea', 'doorArea', 'ventCFM', 'coolCapacity'],
+    float:  ['ceilingHeight', 'wallRValue', 'ceilingRValue', 'windowUValue', 'windowSHGC',
+             'doorUValue', 'floorRValue', 'ach50', 'seer2', 'hspf2', 'waterHeaterEF']
+  };
 
-            function calculateAnnualEnergy(loads, hvacInputs, design) {
-                const energy = {};
-                // Convert peak loads to annual kWh using Equivalent Full Load Hours
-                energy.cooling = (loads.totalCooling * design.eflhCool) / (hvacInputs.seer2 * 1000);
-                energy.heating = (loads.totalHeating * design.eflhHeat) / (hvacInputs.hspf2 * 1000);
+  /* ---------- gather + validate ---------- */
+  function getInputs() {
+    const v = {};
+    FIELDS.text.concat(FIELDS.select).forEach(id => v[id] = $(id).value);
+    FIELDS.int.forEach(id => v[id] = parseInt($(id).value, 10));
+    FIELDS.float.forEach(id => v[id] = parseFloat($(id).value));
+    v.climateZone = parseInt(v.climateZone, 10);
+    return v;
+  }
 
-                // Estimate DHW and Lighting kWh
-                // Based on BA Benchmark for new homes, DHW ~20% of total energy. A simple formula:
-                energy.dhw = (1000 + (hvacInputs.bedrooms * 400)) / hvacInputs.waterHeaterEF;
-                energy.lighting = 0.8 * hvacInputs.cfa; // Approx 0.8 kWh/sqft/yr
+  function validate(inputs) {
+    const errors = [];
+    // Built-in constraints (required, min, max)
+    form.querySelectorAll('input[required]').forEach(el => {
+      if (el.closest('[hidden]')) return;
+      if (!el.checkValidity()) {
+        const label = form.querySelector(`label[for="${el.id}"]`);
+        errors.push(`${label ? label.textContent : el.id}: ${el.validationMessage}`);
+      }
+    });
+    // Cross-field checks
+    if (Number.isFinite(inputs.wallArea) && Number.isFinite(inputs.windowArea) && Number.isFinite(inputs.doorArea)
+        && inputs.windowArea + inputs.doorArea > inputs.wallArea) {
+      errors.push('Window + door area exceeds gross wall area — check the envelope inputs.');
+    }
+    if (inputs.floorType === 'raised' && !Number.isFinite(inputs.floorRValue)) {
+      errors.push('Enter a floor R-value (use 0 for uninsulated).');
+    }
+    return errors;
+  }
 
-                energy.total = energy.cooling + energy.heating + energy.dhw + energy.lighting;
-                return energy;
-            }
+  function showErrors(errors) {
+    const box = $('form-error');
+    if (!errors.length) { box.classList.remove('show'); box.textContent = ''; return false; }
+    box.textContent = '⚠ ' + errors[0] + (errors.length > 1 ? ` (+${errors.length - 1} more)` : '');
+    box.classList.add('show');
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return true;
+  }
 
-            function updateUI(inputs, proposedLoads, baselineLoads, proposedEnergy, baselineEnergy, eplScore, constants) {
-                const f = (num) => num.toLocaleString(undefined, { maximumFractionDigits: 0 });
-                
-                document.getElementById('report-date').textContent = `Report generated on: ${new Date().toLocaleDateString()}`;
+  /* ---------- rendering ---------- */
+  function row(label, p, b, opts = {}) {
+    const cls = opts.total ? ' class="total"' : '';
+    const delta = opts.delta !== undefined
+      ? `<td class="num">${opts.delta >= 0 ? '+' : '−'}${fmt(Math.abs(opts.delta))}</td>` : '';
+    return `<tr${cls}><td>${label}</td><td class="num">${fmt(p)}</td><td class="num">${fmt(b)}</td>${delta}</tr>`;
+  }
 
-                // Update Compliance Summary
-                const eplResultEl = document.getElementById('epl-result');
-                const eplScoreTextEl = document.getElementById('epl-score-text');
-                const summaryBox = document.getElementById('compliance-summary-box');
+  function renderBars(pE, bE) {
+    const cats = [
+      ['Cooling', pE.cooling, bE.cooling],
+      ['Heating', pE.heating, bE.heating],
+      ['Hot water', pE.dhw, bE.dhw],
+      ['Lighting + appl.', pE.lighting + pE.appliances, bE.lighting + bE.appliances]
+    ];
+    const max = Math.max(...cats.flatMap(c => [c[1], c[2]])) || 1;
+    $('energy-bars').innerHTML = cats.map(([label, p, b]) => `
+      <div class="bar-row">
+        <div class="blabel">${label}</div>
+        <div class="bar-pair">
+          <div class="bar proposed" style="width:${Math.max(0.5, p / max * 78)}%"><span class="bval">${fmt(p)}</span></div>
+          <div class="bar baseline" style="width:${Math.max(0.5, b / max * 78)}%"><span class="bval">${fmt(b)}</span></div>
+        </div>
+      </div>`).join('');
+  }
 
-                eplScoreTextEl.textContent = `EPL Score: ${eplScore.toFixed(1)}`;
-                if (eplScore <= 100) {
-                    eplResultEl.textContent = 'PASS';
-                    eplResultEl.className = 'pass text-4xl font-bold';
-                    summaryBox.classList.remove('bg-red-100', 'border-red-500');
-                    summaryBox.classList.add('bg-green-100', 'border-green-500');
-                } else {
-                    eplResultEl.textContent = 'FAIL';
-                    eplResultEl.className = 'fail text-4xl font-bold';
-                    summaryBox.classList.remove('bg-green-100', 'border-green-500');
-                    summaryBox.classList.add('bg-red-100', 'border-red-500');
-                }
+  function renderReport(inputs, R) {
+    const { proposed: P, baseline: B } = R;
 
-                // Update HVAC Sizing Check
-                const hvacCheckEl = document.getElementById('hvac-sizing-check');
-                const lowerBound = proposedLoads.totalCooling;
-                const upperBound = proposedLoads.totalCooling * 1.15;
-                if (inputs.coolCapacity >= lowerBound && inputs.coolCapacity <= upperBound) {
-                    hvacCheckEl.className = 'alert-box alert-success';
-                    hvacCheckEl.innerHTML = `<strong class="font-bold">HVAC Sizing: PASS.</strong> Your system capacity of ${f(inputs.coolCapacity)} Btuh is correctly sized for the calculated cooling load of ${f(proposedLoads.totalCooling)} Btuh.`;
-                } else {
-                    hvacCheckEl.className = 'alert-box alert-warning';
-                    hvacCheckEl.innerHTML = `<strong class="font-bold">HVAC Sizing: WARNING.</strong> Your system capacity of ${f(inputs.coolCapacity)} Btuh is outside the recommended range for the calculated cooling load of ${f(proposedLoads.totalCooling)} Btuh. Recommended capacity is between ${f(lowerBound)} and ${f(upperBound)} Btuh.`;
-                }
-                hvacCheckEl.classList.remove('hidden');
+    // Header
+    $('r-address').textContent = inputs.address || '(no address)';
+    $('r-zone').textContent = R.climate.label;
+    $('r-date').textContent = 'Generated ' + new Date().toLocaleDateString('en-US',
+      { year: 'numeric', month: 'long', day: 'numeric' });
 
-                // NEW: Populate Annual Energy Table
-                const energyTable = document.getElementById('energy-table-body');
-                energyTable.innerHTML = `
-                    <tr><td>Cooling</td><td>${f(proposedEnergy.cooling)}</td><td>${f(baselineEnergy.cooling)}</td></tr>
-                    <tr><td>Heating</td><td>${f(proposedEnergy.heating)}</td><td>${f(baselineEnergy.heating)}</td></tr>
-                    <tr><td>Hot Water (DHW)</td><td>${f(proposedEnergy.dhw)}</td><td>${f(baselineEnergy.dhw)}</td></tr>
-                    <tr><td>Lighting</td><td>${f(proposedEnergy.lighting)}</td><td>${f(baselineEnergy.lighting)}</td></tr>
-                    <tr class="font-bold bg-gray-50"><td>Total Annual Energy</td><td>${f(proposedEnergy.total)}</td><td>${f(baselineEnergy.total)}</td></tr>
-                `;
+    // Verdict
+    const stamp = $('stamp');
+    stamp.className = 'stamp ' + (R.pass ? 'pass' : 'fail');
+    $('stamp-word').textContent = R.pass ? 'Pass' : 'Fail';
+    $('epl-value').textContent = R.epl.toFixed(1);
+    $('epl-margin').textContent = R.pass
+      ? `Proposed design uses ${(100 - R.epl).toFixed(1)}% less energy than the code baseline.`
+      : `Proposed design uses ${(R.epl - 100).toFixed(1)}% more energy than the code baseline — improve envelope or equipment.`;
 
-                // Populate Load Table
-                const loadTable = document.getElementById('load-table-body');
-                loadTable.innerHTML = `
-                    <tr><td>Envelope Gains (Conduction)</td><td>${f(proposedLoads.ceilingCond + proposedLoads.wallCond + proposedLoads.windowCond + proposedLoads.doorCond + proposedLoads.floorCond)}</td><td>${f(baselineLoads.ceilingCond + baselineLoads.wallCond + baselineLoads.windowCond + baselineLoads.doorCond + baselineLoads.floorCond)}</td></tr>
-                    <tr><td>Solar Gains</td><td>${f(proposedLoads.solar)}</td><td>${f(baselineLoads.solar)}</td></tr>
-                    <tr><td>Infiltration & Vent Gains</td><td>${f(proposedLoads.infilSensible + proposedLoads.infilLatent + proposedLoads.ventSensible + proposedLoads.ventLatent)}</td><td>${f(baselineLoads.infilSensible + baselineLoads.infilLatent + baselineLoads.ventSensible + baselineLoads.ventLatent)}</td></tr>
-                    <tr><td>Internal Gains</td><td>${f(proposedLoads.internalSensible + proposedLoads.internalLatent)}</td><td>${f(baselineLoads.internalSensible + baselineLoads.internalLatent)}</td></tr>
-                    <tr><td>Duct Gains</td><td>${f(proposedLoads.ductGains)}</td><td>${f(baselineLoads.ductGains)}</td></tr>
-                    <tr class="font-bold bg-gray-50"><td>Total Cooling Load</td><td>${f(proposedLoads.totalCooling)}</td><td>${f(baselineLoads.totalCooling)}</td></tr>
-                    <tr class="font-bold bg-gray-50"><td>Total Heating Load</td><td>${f(proposedLoads.totalHeating)}</td><td>${f(baselineLoads.totalHeating)}</td></tr>
-                `;
+    // HVAC sizing
+    const hv = R.hvac, ha = $('hvac-alert');
+    ha.hidden = false;
+    const loadStr = `${fmt(P.loads.totalCooling)} Btuh (${fmt1(hv.loadTons)} tons)`;
+    const capStr = `${fmt(inputs.coolCapacity)} Btuh (${fmt1(hv.tons)} tons)`;
+    if (hv.status === 'ok') {
+      ha.className = 'alert ok';
+      ha.innerHTML = `<strong>HVAC sizing — OK.</strong> Capacity ${capStr} vs. calculated cooling load ${loadStr} (${Math.round(hv.ratio * 100)}%).`
+        + (hv.viaNominal ? ' Accepted as the next available nominal size above the Manual S 115% band.' : '');
+    } else if (hv.status === 'under') {
+      ha.className = 'alert bad';
+      ha.innerHTML = `<strong>HVAC sizing — undersized.</strong> Capacity ${capStr} is below the calculated cooling load ${loadStr}. Minimum recommended: ${fmt(hv.minOk)} Btuh.`;
+    } else {
+      ha.className = 'alert warn';
+      ha.innerHTML = `<strong>HVAC sizing — oversized.</strong> Capacity ${capStr} exceeds the recommended range for load ${loadStr}. Target ${fmt(P.loads.totalCooling)}–${fmt(hv.maxOk)} Btuh; oversizing hurts humidity control and efficiency.`;
+    }
 
-                // Show the results
-                document.getElementById('results-section').classList.remove('hidden');
-                document.getElementById('web-disclaimer').classList.add('hidden');
-                document.getElementById('results-section').scrollIntoView({ behavior: 'smooth' });
-            }
+    // Ventilation advisory
+    const va = $('vent-alert');
+    if (R.vent.flagged) {
+      va.hidden = false;
+      va.innerHTML = `<strong>Ventilation check.</strong> At ${inputs.ach50} ACH50 with no mechanical ventilation entered, whole-house ventilation may be required (FBC-R M1505 / R403.6 — verify with the AHJ). A typical continuous rate for this home is ≈ ${R.vent.suggestedCFM} CFM.`;
+    } else { va.hidden = true; }
+
+    // Energy table + bars
+    const pE = P.energy, bE = B.energy;
+    $('energy-table').innerHTML =
+      row('Cooling', pE.cooling, bE.cooling, { delta: pE.cooling - bE.cooling }) +
+      row('Heating', pE.heating, bE.heating, { delta: pE.heating - bE.heating }) +
+      row('Hot water (DHW)', pE.dhw, bE.dhw, { delta: pE.dhw - bE.dhw }) +
+      row('Lighting', pE.lighting, bE.lighting, { delta: 0 }) +
+      row('Appliances + plug loads', pE.appliances, bE.appliances, { delta: 0 }) +
+      row('Total annual energy', pE.total, bE.total, { total: true, delta: pE.total - bE.total });
+    renderBars(pE, bE);
+
+    // Cooling load table
+    const pL = P.loads, bL = B.loads;
+    const cond = L => L.ceilingCond + L.wallCond + L.windowCond + L.doorCond + L.floorCond;
+    const infv = L => L.infilSensible + L.infilLatent + L.ventSensible + L.ventLatent;
+    $('cool-table').innerHTML =
+      row('Envelope conduction', cond(pL), cond(bL)) +
+      row(`Solar gain (${$('windowOrientation').selectedOptions[0].textContent.toLowerCase()})`, pL.solar, bL.solar) +
+      row('Infiltration + ventilation', infv(pL), infv(bL)) +
+      row('Internal gains', pL.internalSensible + pL.internalLatent, bL.internalSensible + bL.internalLatent) +
+      row('Duct gains', pL.ductGains, bL.ductGains) +
+      row('Sensible subtotal', pL.totalSensible, bL.totalSensible) +
+      row('Latent subtotal', pL.totalLatent, bL.totalLatent) +
+      row('Total cooling load', pL.totalCooling, bL.totalCooling, { total: true });
+
+    // Heating load table
+    const hcond = L => L.h_ceiling + L.h_wall + L.h_window + L.h_door + L.h_floor;
+    $('heat-table').innerHTML =
+      row('Envelope conduction', hcond(pL), hcond(bL)) +
+      (inputs.floorType === 'slab' ? row('Slab edge loss', pL.h_slabEdge, bL.h_slabEdge) : '') +
+      row('Infiltration + ventilation', pL.h_infilVent, bL.h_infilVent) +
+      row('Duct losses', pL.h_ductLoss, bL.h_ductLoss) +
+      row('Total heating load', pL.totalHeating, bL.totalHeating, { total: true });
+
+    // Inputs of record
+    const kv = (k, val) => `<div class="kv"><span class="k">${k}</span><span class="v">${val}</span></div>`;
+    const wallLabel = inputs.wallType === 'mass' ? 'CBS / mass' : 'Wood frame';
+    $('inputs-summary').innerHTML =
+      kv('Conditioned floor area', fmt(inputs.cfa) + ' ft²') +
+      kv('Ceiling height', inputs.ceilingHeight + ' ft') +
+      kv('Gross wall / net opaque', `${fmt(inputs.wallArea)} / ${fmt(pL.netWallArea)} ft²`) +
+      kv('Roof / ceiling area', fmt(inputs.roofArea) + ' ft²') +
+      kv('Bedrooms / occupants', `${inputs.bedrooms} / ${pL.occupants}`) +
+      kv('Wall construction', `${wallLabel} · R-${inputs.wallRValue}`) +
+      kv('Ceiling insulation', 'R-' + inputs.ceilingRValue) +
+      kv('Windows', `${fmt(inputs.windowArea)} ft² · U ${inputs.windowUValue} · SHGC ${inputs.windowSHGC}`) +
+      kv('Doors', `${fmt(inputs.doorArea)} ft² · U ${inputs.doorUValue}`) +
+      kv('Floor', inputs.floorType === 'slab' ? 'Slab-on-grade' : `Raised · R-${inputs.floorRValue}`) +
+      kv('Infiltration', inputs.ach50 + ' ACH50') +
+      kv('Mechanical ventilation', fmt(inputs.ventCFM) + ' CFM') +
+      kv('Ducts', inputs.ductLocation === 'attic' ? 'Attic (15% loss)' : 'Conditioned space') +
+      kv('Cooling', `${fmt(inputs.coolCapacity)} Btuh · SEER2 ${inputs.seer2}`) +
+      kv('Heating', 'HSPF2 ' + inputs.hspf2) +
+      kv('Water heater', 'UEF ' + inputs.waterHeaterEF);
+
+    const CC = OasisEngine.CONSTANTS;
+    $('assumptions-note').textContent =
+      `Assumptions: outdoor design ${R.climate.coolDB}°F cooling / ${R.climate.heatDB}°F heating, indoor 75°F; ` +
+      `Δ${R.climate.grainsDelta} grains latent; assembly films/finishes added to entered R-values; ` +
+      `baseline per 2021 IECC Table R402.1.3 (${inputs.wallType === 'mass' ? 'mass wall R-4' : 'frame wall R-13'}, ` +
+      `ceiling R-30, window U-${R.climate.baselineWindowU}/SHGC 0.25, 5.0 ACH50) with federal-minimum equipment ` +
+      `(SEER2 ${CC.baseline.seer2} / HSPF2 ${CC.baseline.hspf2}); annual energy via equivalent full-load hours ` +
+      `(${R.climate.eflhCool} cooling / ${R.climate.eflhHeat} heating).`;
+
+    $('results-section').classList.add('show');
+    $('results-section').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  /* ---------- actions ---------- */
+  $('calculate-btn').addEventListener('click', () => {
+    const inputs = getInputs();
+    if (showErrors(validate(inputs))) return;
+    renderReport(inputs, OasisEngine.evaluate(inputs));
+  });
+
+  $('save-btn').addEventListener('click', () => {
+    const data = { _meta: { tool: 'Oasis Energy Estimator', version: '2.0', savedAt: new Date().toISOString() }, ...getInputs() };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = Object.assign(document.createElement('a'), {
+      href: URL.createObjectURL(blob),
+      download: 'oasis-energy-project.json'
+    });
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(a.href);
+  });
+
+  $('load-btn').addEventListener('click', () => $('load-input').click());
+  $('load-input').addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        let applied = 0;
+        Object.keys(data).forEach(key => {
+          const el = $(key);
+          if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT') && data[key] !== null && data[key] !== undefined) {
+            el.value = data[key]; applied++;
+          }
         });
-    </script>
+        syncFloorField();
+        showErrors(applied ? [] : ['That file does not look like a saved Oasis Estimator project.']);
+        if (applied) $('calculate-btn').click();
+      } catch {
+        showErrors(['Could not read that file — it is not valid JSON.']);
+      }
+      e.target.value = '';
+    };
+    reader.readAsText(file);
+  });
 
+  $('print-btn').addEventListener('click', () => window.print());
+  $('edit-btn').addEventListener('click', () => {
+    $('input-sheet').scrollIntoView({ behavior: 'smooth' });
+  });
+
+  /* ---------- small behaviors ---------- */
+  function syncFloorField() {
+    $('floor-r-field').hidden = $('floorType').value !== 'raised';
+  }
+  $('floorType').addEventListener('change', syncFloorField);
+  syncFloorField();
+
+  // Wall type hint: nudge typical insulation values
+  $('wallType').addEventListener('change', () => {
+    const el = $('wallRValue');
+    if ($('wallType').value === 'mass' && parseFloat(el.value) === 13) el.value = 4.1;
+    if ($('wallType').value === 'frame' && parseFloat(el.value) === 4.1) el.value = 13;
+  });
+});
+</script>
 </body>
 </html>
