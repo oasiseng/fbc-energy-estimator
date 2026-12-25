@@ -7,7 +7,7 @@
 <meta name="description" content="Free preliminary FBC 2023 R405 energy load and compliance estimator for Florida residential projects. Peak loads, performance ratio, HVAC sizing check.">
 <style>
 /* ============================================================
-   Oasis Energy Estimator v2.1 — self-contained, zero dependencies
+   Oasis Energy Estimator v2.2 — self-contained, zero dependencies
    Design: engineering calc-sheet. Paper on sage, ledger tables,
    double-rule totals, verdict stamp.
    ============================================================ */
@@ -285,7 +285,7 @@ tr.total td.num{font-family:var(--font-data)}
     <h1>Energy Estimator</h1>
     <p class="sub">Preliminary load &amp; compliance screening for Florida residential projects, modeled on the FBC&nbsp;2023 (8th&nbsp;Ed.) R405 Simulated Performance Alternative and ACCA Manual&nbsp;J principles.</p>
     <div class="meta-chips">
-      <span class="chip">v2.1</span>
+      <span class="chip">v2.2</span>
       <span class="chip">FBC 2023 · R405</span>
       <span class="chip">Manual J (8th Ed.) basis</span>
       <span class="chip">Preliminary — not for permitting</span>
@@ -304,7 +304,7 @@ tr.total td.num{font-family:var(--font-data)}
         <li><strong>Calculate.</strong> The report shows a preliminary performance ratio against the R405 limit, a Manual&nbsp;S-style HVAC sizing check, annual energy breakdown, and peak load summary.</li>
         <li><strong>Save, load, or print.</strong> Save inputs to a JSON file, reload a saved project later, or print a clean PDF report that documents every input and assumption.</li>
       </ol>
-      <p><strong>Code basis:</strong> simplified algebraic models based on the principles of FBC 2023 Energy Conservation §R405 (Simulated Performance Alternative), a reference design simplified from Table&nbsp;R405.5.2(1) (glazing equal to the proposed area up to 15% of floor area, evenly oriented; Florida prescriptive envelope values by climate zone, with a mass-wall path for CBS construction), and ACCA Manual&nbsp;J peak-load methodology. The ratio covers heating, cooling and hot water only, and passes at 95 or less with ceiling insulation of R-19 or more. Baseline HVAC equipment is set at the current federal minimums (SEER2&nbsp;14.3 / HSPF2&nbsp;7.5). Intended for preliminary estimation only.</p>
+      <p><strong>Code basis:</strong> simplified algebraic models based on the principles of FBC 2023 Energy Conservation §R405 (Simulated Performance Alternative), a reference design simplified from Table&nbsp;R405.5.2(1) (glazing equal to the proposed area up to 15% of floor area, evenly oriented; Florida prescriptive envelope values by climate zone, with a mass-wall path for CBS construction; air leakage of 7&nbsp;ACH50), and ACCA Manual&nbsp;J peak-load methodology. The ratio covers heating, cooling and hot water only, and passes at 95 or less with ceiling insulation of R-19 or more. Baseline HVAC equipment is set at the current federal minimums (SEER2&nbsp;14.3 / HSPF2&nbsp;7.5). Intended for preliminary estimation only.</p>
     </div>
   </details>
 
@@ -489,7 +489,7 @@ tr.total td.num{font-family:var(--font-data)}
 
       <div class="report-head">
         <div>
-          <div class="eyebrow">Oasis Engineering · Energy Estimator v2.1</div>
+          <div class="eyebrow">Oasis Engineering · Energy Estimator v2.2</div>
           <h2>Preliminary Compliance Report</h2>
         </div>
         <div class="rmeta">
@@ -565,12 +565,12 @@ tr.total td.num{font-family:var(--font-data)}
     </div>
   </div>
 
-  <p class="colophon no-print">Oasis Energy Estimator v2.1 · MIT License · windcalculations.com</p>
+  <p class="colophon no-print">Oasis Energy Estimator v2.2 · MIT License · windcalculations.com</p>
 </div>
 
 <script id="oasis-engine">
 /* ============================================================
-   Oasis Energy Estimator v2.1 — calculation engine
+   Oasis Energy Estimator v2.2 — calculation engine
    Pure functions, no DOM. Exposed as OasisEngine for testing.
    ============================================================ */
 const OasisEngine = (() => {
@@ -596,7 +596,7 @@ const OasisEngine = (() => {
       floorR: 13,
       windowSHGC: 0.25,
       doorU: 0.40,
-      ach50: 5,
+      ach50: 7,              // Table R405.5.2(1), standard reference design
       seer2: 14.3,
       hspf2: 7.5,
       waterHeaterEF: 0.95
@@ -969,7 +969,7 @@ document.addEventListener('DOMContentLoaded', () => {
       `Δ${R.climate.grainsDelta} grains latent; assembly films/finishes added to entered R-values; ` +
       `baseline simplified from FBC 8th Edition (2023) Table R405.5.2(1) and Form R402-2023 (${inputs.wallType === 'mass' ? 'mass wall R-4' : 'frame wall R-13'}, ` +
       `ceiling R-${R.climate.baselineCeilingR}, ${fmt(Math.min(inputs.windowArea, CC.baseline.maxGlazingFrac * inputs.cfa))} ft² of glazing evenly oriented ` +
-      `(proposed area, up to 15% of floor area), window U-${R.climate.baselineWindowU}/SHGC 0.25, 5.0 ACH50, stricter than the 7 in the Florida reference design) with federal-minimum equipment ` +
+      `(proposed area, up to 15% of floor area), window U-${R.climate.baselineWindowU}/SHGC 0.25, ${CC.baseline.ach50} ACH50) with federal-minimum equipment ` +
       `(SEER2 ${CC.baseline.seer2} / HSPF2 ${CC.baseline.hspf2}); annual energy via equivalent full-load hours ` +
       `(${R.climate.eflhCool} cooling / ${R.climate.eflhHeat} heating). ` +
       (inputs.floorType === 'slab' ? `Slab perimeter is taken as a square single-story plan (${fmt(pL.slabPerimeter)} ft); a long or narrow plan loses more heat. ` : '') +
@@ -988,7 +988,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   $('save-btn').addEventListener('click', () => {
-    const data = { _meta: { tool: 'Oasis Energy Estimator', version: '2.1', savedAt: new Date().toISOString() }, ...getInputs() };
+    const data = { _meta: { tool: 'Oasis Energy Estimator', version: '2.2', savedAt: new Date().toISOString() }, ...getInputs() };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = Object.assign(document.createElement('a'), {
       href: URL.createObjectURL(blob),

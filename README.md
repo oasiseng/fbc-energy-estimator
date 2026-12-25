@@ -54,11 +54,12 @@ The reference design uses:
 
 * Glazing equal to the proposed area, up to 15% of conditioned floor area, spread evenly over four orientations.
 * Ceiling R-30 in Climate Zone 1 and R-38 in Climate Zone 2 (Form R402-2023).
-* Wall R-13 (frame) or R-4 (mass), 5 ACH50 (stricter than the 7 in the Florida reference design), and federal-minimum equipment.
+* Wall R-13 (frame) or R-4 (mass), 7 ACH50, and federal-minimum equipment.
 
 ## Known Limits
 
 * **Steel framing is not calculated.** If steel passes through the insulation (container ribs, steel studs, joists, or trusses), the result is "Not verified" at best. Real loads are higher than shown.
+* Reports from v2.1 and earlier used a 5 ACH50 reference, so the same inputs now give a different ratio.
 * Project files saved before v2.1 still load, but have no framing entry. Choose the framing before relying on the result.
 * The ratio uses simplified site energy, not the normalized modified loads that approved software reports.
 * Slab perimeter assumes a square, single-story plan, which understates heat loss for long or narrow plans.
