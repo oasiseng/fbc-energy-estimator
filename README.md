@@ -26,16 +26,16 @@ This tool provides homeowners, builders, and designers with a free, instant, and
 
 ## Features
 
-* **Instant R405 EPL Score:** Get a preliminary Energy Performance Level (EPL) score to see if your proposed design is on track to pass Florida's energy code.
+* **R405 Performance Ratio:** Compares proposed heating, cooling, and hot water energy with a simplified standard reference design. It passes at 95 or less (8th Edition, R405.3) with ceiling insulation of R-19 or more, and the displayed ratio is rounded up.
 * **Peak Load Calculations:** Estimates peak heating and cooling loads (Btuh) based on Manual J principles.
 * **Annual Energy Breakdown:** Provides a high-level estimate of annual energy use (kWh) for cooling, heating, hot water, and lighting.
-* **HVAC Sizing Check:** Verifies if your proposed HVAC capacity is appropriately sized for the calculated load, helping to avoid inefficient, oversized systems.
+* **HVAC Sizing Check:** Compares your proposed HVAC capacity with the simplified cooling load. It is not a Manual J or Manual S calculation.
 * **Printable Reports:** Generate a clean, PDF-ready report of the results.
 * **Save & Load Projects:** Save your inputs to a JSON file to revisit or share your project later.
 
 ## How to Use
 
-1.  **Open the `index.html` file** in any modern web browser.
+1.  **Open the `energy-calculator.html` file** in any modern web browser.
 2.  **Enter Project Data:** Fill in all the fields in the form. The more accurate your inputs, the better the estimate.
 3.  **Calculate Results:** Click the "Calculate Results" button.
 4.  **Review the Report:** The page will automatically scroll down to a detailed report.
@@ -48,13 +48,30 @@ This tool's calculations are simplified algebraic models based on the principles
 * **Florida Building Code, 8th Edition (2023), Energy Conservation, Section R405 (Simulated Performance Alternative)**
 * **ACCA Manual J (8th Edition)** for peak load calculation methodologies.
 
+**9th Edition:** The 9th Edition (2026) takes effect December 31, 2026. Its R405 limit is 0.85, not 0.95, and other requirements change. This tool does not check the 9th Edition.
+
+The reference design uses:
+
+* Glazing equal to the proposed area, up to 15% of conditioned floor area, spread evenly over four orientations.
+* Ceiling R-30 in Climate Zone 1 and R-38 in Climate Zone 2 (Form R402-2023).
+* Wall R-13 (frame) or R-4 (mass), 5 ACH50 (stricter than the 7 in the Florida reference design), and federal-minimum equipment.
+
+## Known Limits
+
+* **Steel framing is not calculated.** If steel passes through the insulation (container ribs, steel studs, joists, or trusses), the result is "Not verified" at best. Real loads are higher than shown.
+* Project files saved before v2.1 still load, but have no framing entry. Choose the framing before relying on the result.
+* The ratio uses simplified site energy, not the normalized modified loads that approved software reports.
+* Slab perimeter assumes a square, single-story plan, which understates heat loss for long or narrow plans.
+* Two design temperatures cover the whole state, and wood framing factors are not modeled.
+
 ## For Developers
 
 This is a self-contained, client-side tool. No build process or dependencies are required.
 
-* **Stack:** HTML, Tailwind CSS (via CDN), and vanilla JavaScript.
+* **Stack:** HTML, CSS, and vanilla JavaScript in one file.
 * **Running:** Simply open the HTML file in a browser.
 * **Editing:** All code is contained within the single HTML file for easy modification.
+* **Testing:** Run `node --test` (Node 22 or later, nothing to install). Tests in `tests/` run the page's own script.
 
 ## License
 
