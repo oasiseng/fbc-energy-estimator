@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Oasis Energy Estimator — Preliminary FBC R405 Load Calculator (Florida)</title>
-<meta name="description" content="Free preliminary FBC 2023 R405 energy load and compliance estimator for Florida residential projects. Peak loads, EPL score, HVAC sizing check.">
+<meta name="description" content="Free preliminary FBC 2023 R405 energy load and compliance estimator for Florida residential projects. Peak loads, performance ratio, HVAC sizing check.">
 <style>
 /* ============================================================
-   Oasis Energy Estimator v2.0 — self-contained, zero dependencies
+   Oasis Energy Estimator v2.1 — self-contained, zero dependencies
    Design: engineering calc-sheet. Paper on sage, ledger tables,
    double-rule totals, verdict stamp.
    ============================================================ */
@@ -164,6 +164,7 @@ button:active{transform:translateY(0);box-shadow:none}
 .stamp .small{font-size:10.5px;letter-spacing:.2em;display:block;opacity:.85}
 .stamp.pass{color:var(--oasis-deep);background:var(--oasis-tint)}
 .stamp.fail{color:var(--fail);background:var(--fail-bg)}
+.stamp.warn{color:var(--amber);background:var(--amber-bg)}
 .verdict .score{flex:1;min-width:220px}
 .verdict .score .epl{
   font-family:var(--font-data);font-size:44px;font-weight:600;line-height:1;
@@ -264,7 +265,7 @@ tr.total td.num{font-family:var(--font-data)}
   body{background:#fff;padding:0;font-size:12px}
   .no-print{display:none!important}
   .sheet{border:none;box-shadow:none;padding:0;border-radius:0}
-  #results-section{display:block!important;margin-top:0}
+  #results-section{margin-top:0}
   .stamp,.bar,.bar-key .sw,tr.total td{
     print-color-adjust:exact;-webkit-print-color-adjust:exact;
   }
@@ -284,12 +285,14 @@ tr.total td.num{font-family:var(--font-data)}
     <h1>Energy Estimator</h1>
     <p class="sub">Preliminary load &amp; compliance screening for Florida residential projects, modeled on the FBC&nbsp;2023 (8th&nbsp;Ed.) R405 Simulated Performance Alternative and ACCA Manual&nbsp;J principles.</p>
     <div class="meta-chips">
-      <span class="chip">v2.0</span>
+      <span class="chip">v2.1</span>
       <span class="chip">FBC 2023 · R405</span>
       <span class="chip">Manual J (8th Ed.) basis</span>
       <span class="chip">Preliminary — not for permitting</span>
     </div>
   </header>
+
+  <div class="alert warn no-print" style="margin:0 0 18px"><strong>Which code edition?</strong> This page uses the 8th&nbsp;Edition (2023). The 9th&nbsp;Edition (2026) takes effect December&nbsp;31,&nbsp;2026 for permit applications submitted on or after that date. Its R405 limit is 85, not the 95 used here, and other requirements change. A Pass on this page does not show 9th&nbsp;Edition compliance.</div>
 
   <!-- ================= Instructions ================= -->
   <details class="howto no-print">
@@ -298,10 +301,10 @@ tr.total td.num{font-family:var(--font-data)}
       <p><strong>How to use this tool:</strong></p>
       <ol>
         <li><strong>Enter project data.</strong> The form is pre-filled with typical Florida values. Hints below each field explain what's expected.</li>
-        <li><strong>Calculate.</strong> The report shows a preliminary EPL compliance score, a Manual&nbsp;S-style HVAC sizing check, annual energy breakdown, and peak load summary.</li>
+        <li><strong>Calculate.</strong> The report shows a preliminary performance ratio against the R405 limit, a Manual&nbsp;S-style HVAC sizing check, annual energy breakdown, and peak load summary.</li>
         <li><strong>Save, load, or print.</strong> Save inputs to a JSON file, reload a saved project later, or print a clean PDF report that documents every input and assumption.</li>
       </ol>
-      <p><strong>Code basis:</strong> simplified algebraic models based on the principles of FBC 2023 Energy Conservation §R405 (Simulated Performance Alternative), 2021 IECC prescriptive baselines (Table&nbsp;R402.1.3, including the mass-wall path for CBS construction), and ACCA Manual&nbsp;J peak-load methodology. Baseline HVAC equipment is set at the current federal minimums (SEER2&nbsp;14.3 / HSPF2&nbsp;7.5). Intended for preliminary estimation only.</p>
+      <p><strong>Code basis:</strong> simplified algebraic models based on the principles of FBC 2023 Energy Conservation §R405 (Simulated Performance Alternative), a reference design simplified from Table&nbsp;R405.5.2(1) (glazing equal to the proposed area up to 15% of floor area, evenly oriented; Florida prescriptive envelope values by climate zone, with a mass-wall path for CBS construction), and ACCA Manual&nbsp;J peak-load methodology. The ratio covers heating, cooling and hot water only, and passes at 95 or less with ceiling insulation of R-19 or more. Baseline HVAC equipment is set at the current federal minimums (SEER2&nbsp;14.3 / HSPF2&nbsp;7.5). Intended for preliminary estimation only.</p>
     </div>
   </details>
 
@@ -367,6 +370,15 @@ tr.total td.num{font-family:var(--font-data)}
             <p class="hint">Sets the code baseline: mass walls compare to R-4; frame walls to R-13.</p>
           </div>
           <div class="field">
+            <label for="framing">Does steel framing pass through the insulation?</label>
+            <select id="framing">
+              <option value="">Not stated</option>
+              <option value="nonsteel" selected>No: wood framing, or unbroken continuous insulation</option>
+              <option value="steel">Yes: steel studs, joists, trusses or container ribs</option>
+            </select>
+            <p class="hint">Applies to walls, ceiling and raised floor. This page has no steel-frame U-factors, so "Yes" cannot show a Pass.</p>
+          </div>
+          <div class="field">
             <label for="wallRValue">Wall insulation (R-value)</label>
             <input type="number" id="wallRValue" value="4.1" min="0" max="60" step="0.1" required>
             <p class="hint">Insulation only — air films and finishes are added internally.</p>
@@ -415,7 +427,7 @@ tr.total td.num{font-family:var(--font-data)}
           </div>
           <div class="field" id="floor-r-field" hidden>
             <label for="floorRValue">Floor insulation (R-value)</label>
-            <input type="number" id="floorRValue" value="13" min="0" max="40" step="0.1">
+            <input type="number" id="floorRValue" value="13" min="0" max="40" step="0.1" required>
             <p class="hint">R-0 is treated as an uninsulated assembly, not a perfect one.</p>
           </div>
         </div>
@@ -427,7 +439,7 @@ tr.total td.num{font-family:var(--font-data)}
           <div class="field">
             <label for="ach50">Air infiltration (ACH50)</label>
             <input type="number" id="ach50" value="5" min="0.5" max="15" step="0.1" required>
-            <p class="hint">Blower-door result. FBC requires ≤ 5.0 with testing.</p>
+            <p class="hint">Blower-door result. The 8th Edition prescriptive form allows up to 7.0, with testing.</p>
           </div>
           <div class="field">
             <label for="ventCFM">Mechanical ventilation (CFM, continuous)</label>
@@ -477,7 +489,7 @@ tr.total td.num{font-family:var(--font-data)}
 
       <div class="report-head">
         <div>
-          <div class="eyebrow">Oasis Engineering · Energy Estimator v2.0</div>
+          <div class="eyebrow">Oasis Engineering · Energy Estimator v2.1</div>
           <h2>Preliminary Compliance Report</h2>
         </div>
         <div class="rmeta">
@@ -493,12 +505,15 @@ tr.total td.num{font-family:var(--font-data)}
           <span class="small">R405 · Preliminary</span>
         </div>
         <div class="score">
-          <div class="epl-label">EPL score (proposed ÷ baseline × 100)</div>
+          <div class="epl-label">Heating + cooling + hot water (proposed ÷ baseline × 100, limit 95)</div>
           <div class="epl" id="epl-value">—</div>
           <div class="margin" id="epl-margin"></div>
         </div>
       </div>
 
+      <p class="tbl-note" id="criterion-note"><strong>Criterion:</strong> Florida Building Code, Energy Conservation, 8th Edition (2023), R405.3. Proposed heating, cooling and hot water must be 95% or less of the baseline (standard reference) design, with ceiling insulation of R-19 or more. The ratio is rounded up. Lighting and appliances are listed below but are not in the ratio. This page compares simplified site energy, not the normalized modified loads that approved software reports.</p>
+      <div class="alert warn" id="edition-alert"><strong>Edition check.</strong> The 9th Edition (2026) takes effect December 31, 2026 for permit applications submitted on or after that date. Its R405 limit is 85, not 95, and other requirements change. This result is for the 8th Edition only.</div>
+      <div class="alert warn" id="framing-alert" hidden></div>
       <div class="alert" id="hvac-alert" hidden></div>
       <div class="alert warn" id="vent-alert" hidden></div>
 
@@ -531,7 +546,7 @@ tr.total td.num{font-family:var(--font-data)}
 
       <div class="disclaimer">
         <h4>⚠ Legal disclaimer</h4>
-        <p>This tool is provided for informational and preliminary design purposes only. It does not constitute official energy code compliance documentation under the Florida Building Code (FBC) or any Authority Having Jurisdiction (AHJ). This calculator simulates aspects of the R405 Simulated Performance Method and basic Manual J load calculations using simplified public-domain methods and conservative default values.</p>
+        <p>This tool is provided for informational and preliminary design purposes only. It does not constitute official energy code compliance documentation under the Florida Building Code (FBC) or any Authority Having Jurisdiction (AHJ). This calculator simulates aspects of the R405 Simulated Performance Method and basic Manual J load calculations using simplified public-domain methods and default values.</p>
         <p>It is not a substitute for:</p>
         <ul>
           <li>EnergyGauge-certified simulations</li>
@@ -550,12 +565,12 @@ tr.total td.num{font-family:var(--font-data)}
     </div>
   </div>
 
-  <p class="colophon no-print">Oasis Energy Estimator v2.0 · MIT License · windcalculations.com</p>
+  <p class="colophon no-print">Oasis Energy Estimator v2.1 · MIT License · windcalculations.com</p>
 </div>
 
 <script id="oasis-engine">
 /* ============================================================
-   Oasis Energy Estimator v2.0 — calculation engine
+   Oasis Energy Estimator v2.1 — calculation engine
    Pure functions, no DOM. Exposed as OasisEngine for testing.
    ============================================================ */
 const OasisEngine = (() => {
@@ -564,14 +579,19 @@ const OasisEngine = (() => {
     climate: {
       1: { label: 'CZ 1 — South Florida',          coolDB: 92, heatDB: 46, indoorDB: 75,
            grainsDelta: 50, eflhCool: 2500, eflhHeat: 350, dhwInletF: 77,
-           baselineWindowU: 0.50 },
+           baselineWindowU: 0.50, baselineCeilingR: 30 },
       2: { label: 'CZ 2 — North & Central Florida', coolDB: 91, heatDB: 37, indoorDB: 75,
            grainsDelta: 42, eflhCool: 2000, eflhHeat: 600, dhwInletF: 72,
-           baselineWindowU: 0.40 }
+           baselineWindowU: 0.40, baselineCeilingR: 38 }
     },
-    // Code baseline (2021 IECC Table R402.1.3, CZ 1–2; federal-minimum equipment)
+    // Compliance screen, FBC Energy Conservation 8th Edition (2023):
+    // R405.3 ratio limit; R-19 ceiling minimum per s. 553.905, F.S. and R405.2.1.
+    code: { ratioLimit: 95, minCeilingR: 19 },
+    // Code baseline (Form R402-2023 envelope values, ceiling by zone above;
+    // federal-minimum equipment). Glazing per Table R405.5.2(1): the proposed
+    // area up to 15% of conditioned floor area, spread evenly N/E/S/W.
     baseline: {
-      ceilingR: 30,
+      maxGlazingFrac: 0.15,
       wallR: { frame: 13, mass: 4 },
       floorR: 13,
       windowSHGC: 0.25,
@@ -601,13 +621,14 @@ const OasisEngine = (() => {
   function buildSpec(inputs, isBaseline) {
     const wallAssembly = inputs.wallType === 'mass' ? C.assemblyR.wallMass : C.assemblyR.wallFrame;
     const wallInsul    = isBaseline ? C.baseline.wallR[inputs.wallType] : inputs.wallRValue;
-    const ceilInsul    = isBaseline ? C.baseline.ceilingR : inputs.ceilingRValue;
+    const ceilInsul    = isBaseline ? C.climate[inputs.climateZone].baselineCeilingR : inputs.ceilingRValue;
     const floorInsul   = isBaseline ? C.baseline.floorR   : inputs.floorRValue;
     const clim         = C.climate[inputs.climateZone];
     return {
       wallU:    1 / (wallInsul + wallAssembly),
       ceilingU: 1 / (ceilInsul + C.assemblyR.ceiling),
       floorU:   1 / (floorInsul + C.assemblyR.floor),
+      windowArea: isBaseline ? Math.min(inputs.windowArea, C.baseline.maxGlazingFrac * inputs.cfa) : inputs.windowArea,
       windowU:  isBaseline ? clim.baselineWindowU : inputs.windowUValue,
       windowSHGC: isBaseline ? C.baseline.windowSHGC : inputs.windowSHGC,
       doorU:    isBaseline ? C.baseline.doorU : inputs.doorUValue,
@@ -615,7 +636,7 @@ const OasisEngine = (() => {
       ventCFM:  inputs.ventCFM, // R405: ventilation matches proposed design
       // Baseline ducts assumed in attic (R405 reference); proposed per design.
       ductLoss: (isBaseline || inputs.ductLocation === 'attic') ? C.ductLossFactor : 0,
-      solarF:   C.solarFactor[inputs.windowOrientation] || C.solarFactor.even
+      solarF:   isBaseline ? C.solarFactor.even : (C.solarFactor[inputs.windowOrientation] || C.solarFactor.even)
     };
   }
 
@@ -624,7 +645,7 @@ const OasisEngine = (() => {
     const coolDT = clim.coolDB - clim.indoorDB;
     const heatDT = clim.indoorDB - clim.heatDB;
     const occupants = inputs.bedrooms + 1;
-    const netWallArea = Math.max(0, inputs.wallArea - inputs.windowArea - inputs.doorArea);
+    const netWallArea = Math.max(0, inputs.wallArea - spec.windowArea - inputs.doorArea);
     const volume = inputs.cfa * inputs.ceilingHeight;
     const naturalCFM = (spec.ach50 * volume / 60) / C.nFactor;
     const L = { occupants, netWallArea, naturalCFM };
@@ -632,10 +653,10 @@ const OasisEngine = (() => {
     /* ---- Cooling (Btuh) ---- */
     L.ceilingCond = spec.ceilingU * inputs.roofArea * C.roofCLTD;
     L.wallCond    = spec.wallU * netWallArea * coolDT;
-    L.windowCond  = spec.windowU * inputs.windowArea * coolDT;
+    L.windowCond  = spec.windowU * spec.windowArea * coolDT;
     L.doorCond    = spec.doorU * inputs.doorArea * coolDT;
     L.floorCond   = inputs.floorType === 'raised' ? spec.floorU * inputs.cfa * coolDT : 0;
-    L.solar       = spec.windowSHGC * inputs.windowArea * spec.solarF;
+    L.solar       = spec.windowSHGC * spec.windowArea * spec.solarF;
     L.infilSensible = 1.1  * naturalCFM * coolDT;
     L.infilLatent   = 0.68 * naturalCFM * clim.grainsDelta;
     L.ventSensible  = 1.1  * spec.ventCFM * coolDT;
@@ -653,7 +674,7 @@ const OasisEngine = (() => {
     /* ---- Heating (Btuh) ---- */
     L.h_ceiling = spec.ceilingU * inputs.roofArea * heatDT;
     L.h_wall    = spec.wallU * netWallArea * heatDT;
-    L.h_window  = spec.windowU * inputs.windowArea * heatDT;
+    L.h_window  = spec.windowU * spec.windowArea * heatDT;
     L.h_door    = spec.doorU * inputs.doorArea * heatDT;
     L.h_floor   = inputs.floorType === 'raised' ? spec.floorU * inputs.cfa * heatDT : 0;
     // Slab edge loss, perimeter estimated as a square footprint (single story)
@@ -679,6 +700,7 @@ const OasisEngine = (() => {
     E.dhw = (gpd * 8.34 * dT * 365) / 3412 / sys.waterHeaterEF;
     E.lighting   = C.misc.lightingPerSF * inputs.cfa;
     E.appliances = C.misc.applianceBase + C.misc.appliancePerSF * inputs.cfa;
+    E.codeBasis = E.cooling + E.heating + E.dhw; // the only end uses in the R405 ratio
     E.total = E.cooling + E.heating + E.dhw + E.lighting + E.appliances;
     return E;
   }
@@ -710,6 +732,9 @@ const OasisEngine = (() => {
   }
 
   function evaluate(inputs) {
+    if (inputs.windowArea + inputs.doorArea > inputs.wallArea) {
+      throw new RangeError('Window + door area exceeds gross wall area.');
+    }
     const pSpec = buildSpec(inputs, false);
     const bSpec = buildSpec(inputs, true);
     const proposed = { loads: computeLoads(inputs, pSpec) };
@@ -718,10 +743,18 @@ const OasisEngine = (() => {
     baseline.energy = computeEnergy(baseline.loads, {
       seer2: C.baseline.seer2, hspf2: C.baseline.hspf2, waterHeaterEF: C.baseline.waterHeaterEF
     }, inputs);
-    const epl = proposed.energy.total / baseline.energy.total * 100;
+    const epl = proposed.energy.codeBasis / baseline.energy.codeBasis * 100;
+    // Rounded up so the figure shown never looks better than the one compared.
+    const eplShown = Math.ceil(epl * 10 - 1e-6) / 10;
+    const ceilingOk = inputs.ceilingRValue >= C.code.minCeilingR;
+    // Entered R-values become U-factors with no steel thermal bridging, so with
+    // steel (or framing not stated) the true ratio is higher: a Fail stands, a Pass does not.
+    const framingOk = inputs.framing === 'nonsteel';
+    const meets = eplShown <= C.code.ratioLimit && ceilingOk;
+    const verdict = !meets ? 'fail' : framingOk ? 'pass' : 'unverified';
     return {
-      proposed, baseline, epl,
-      pass: epl <= 100,
+      proposed, baseline, epl, eplShown, ceilingOk, framingOk, verdict,
+      pass: verdict === 'pass',
       hvac: checkSizing(inputs.coolCapacity, proposed.loads.totalCooling),
       vent: checkVentilation(inputs),
       climate: C.climate[inputs.climateZone]
@@ -745,7 +778,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const FIELDS = {
     text:   ['address'],
-    select: ['climateZone', 'wallType', 'windowOrientation', 'floorType', 'ductLocation'],
+    select: ['climateZone', 'wallType', 'windowOrientation', 'floorType', 'ductLocation', 'framing'],
     int:    ['cfa', 'wallArea', 'roofArea', 'bedrooms', 'windowArea', 'doorArea', 'ventCFM', 'coolCapacity'],
     float:  ['ceilingHeight', 'wallRValue', 'ceilingRValue', 'windowUValue', 'windowSHGC',
              'doorUValue', 'floorRValue', 'ach50', 'seer2', 'hspf2', 'waterHeaterEF']
@@ -755,7 +788,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function getInputs() {
     const v = {};
     FIELDS.text.concat(FIELDS.select).forEach(id => v[id] = $(id).value);
-    FIELDS.int.forEach(id => v[id] = parseInt($(id).value, 10));
+    FIELDS.int.forEach(id => v[id] = Math.trunc(parseFloat($(id).value))); // parseInt would read 2e2 as 2
     FIELDS.float.forEach(id => v[id] = parseFloat($(id).value));
     v.climateZone = parseInt(v.climateZone, 10);
     return v;
@@ -770,6 +803,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const label = form.querySelector(`label[for="${el.id}"]`);
         errors.push(`${label ? label.textContent : el.id}: ${el.validationMessage}`);
       }
+    });
+    // A loaded file can leave a list blank; only framing may be "Not stated"
+    FIELDS.select.forEach(id => {
+      if (id !== 'framing' && !$(id).value) errors.push(`${form.querySelector(`label[for="${id}"]`).textContent}: choose an option.`);
     });
     // Cross-field checks
     if (Number.isFinite(inputs.wallArea) && Number.isFinite(inputs.windowArea) && Number.isFinite(inputs.doorArea)
@@ -828,12 +865,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Verdict
     const stamp = $('stamp');
-    stamp.className = 'stamp ' + (R.pass ? 'pass' : 'fail');
-    $('stamp-word').textContent = R.pass ? 'Pass' : 'Fail';
-    $('epl-value').textContent = R.epl.toFixed(1);
-    $('epl-margin').textContent = R.pass
-      ? `Proposed design uses ${(100 - R.epl).toFixed(1)}% less energy than the code baseline.`
-      : `Proposed design uses ${(R.epl - 100).toFixed(1)}% more energy than the code baseline — improve envelope or equipment.`;
+    stamp.className = 'stamp ' + ({ pass: 'pass', fail: 'fail', unverified: 'warn' })[R.verdict];
+    $('stamp-word').textContent = ({ pass: 'Pass', fail: 'Fail', unverified: 'Not verified' })[R.verdict];
+    $('epl-value').textContent = R.eplShown.toFixed(1);
+    $('epl-margin').textContent =
+      `Heating, cooling and hot water energy is ${Math.abs(100 - R.eplShown).toFixed(1)}% ${R.eplShown > 100 ? 'above' : 'below'} the code baseline; ` +
+      `at least ${100 - OasisEngine.CONSTANTS.code.ratioLimit}% below is required.` +
+      (R.ceilingOk ? '' : ` Ceiling R-${inputs.ceilingRValue} is under the R-19 minimum (s. 553.905, F.S.; R405.2.1), which allows less only where space does not permit R-19. Confirm any exception with the AHJ.`);
+
+    // Framing
+    const fa = $('framing-alert');
+    fa.hidden = R.framingOk;
+    fa.innerHTML = (inputs.framing === 'steel'
+      ? '<strong>Steel framing: not verified.</strong> Steel through the insulation raises heat flow, and this page does not calculate it.'
+      : '<strong>Framing not stated: not verified.</strong> Choose the framing under Envelope and calculate again. Files saved before v2.1 do not include it.')
+      + ' Entered R-values are treated as if no steel crosses them, so with steel the actual loads and ratio are higher than shown and the HVAC sizing check may be low.';
 
     // HVAC sizing
     const hv = R.hvac, ha = $('hvac-alert');
@@ -841,8 +887,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const loadStr = `${fmt(P.loads.totalCooling)} Btuh (${fmt1(hv.loadTons)} tons)`;
     const capStr = `${fmt(inputs.coolCapacity)} Btuh (${fmt1(hv.tons)} tons)`;
     if (hv.status === 'ok') {
-      ha.className = 'alert ok';
-      ha.innerHTML = `<strong>HVAC sizing — OK.</strong> Capacity ${capStr} vs. calculated cooling load ${loadStr} (${Math.round(hv.ratio * 100)}%).`
+      // With steel framing (or framing not stated) the load shown is low, so the match is not confirmed
+      ha.className = R.framingOk ? 'alert ok' : 'alert warn';
+      ha.innerHTML = `<strong>HVAC sizing: ${R.framingOk ? 'OK' : 'not verified'}.</strong> Capacity ${capStr} vs. calculated cooling load ${loadStr} (${Math.round(hv.ratio * 100)}%).`
         + (hv.viaNominal ? ' Accepted as the next available nominal size above the Manual S 115% band.' : '');
     } else if (hv.status === 'under') {
       ha.className = 'alert bad';
@@ -865,6 +912,7 @@ document.addEventListener('DOMContentLoaded', () => {
       row('Cooling', pE.cooling, bE.cooling, { delta: pE.cooling - bE.cooling }) +
       row('Heating', pE.heating, bE.heating, { delta: pE.heating - bE.heating }) +
       row('Hot water (DHW)', pE.dhw, bE.dhw, { delta: pE.dhw - bE.dhw }) +
+      row('Subtotal used for the ratio', pE.codeBasis, bE.codeBasis, { total: true, delta: pE.codeBasis - bE.codeBasis }) +
       row('Lighting', pE.lighting, bE.lighting, { delta: 0 }) +
       row('Appliances + plug loads', pE.appliances, bE.appliances, { delta: 0 }) +
       row('Total annual energy', pE.total, bE.total, { total: true, delta: pE.total - bE.total });
@@ -876,7 +924,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const infv = L => L.infilSensible + L.infilLatent + L.ventSensible + L.ventLatent;
     $('cool-table').innerHTML =
       row('Envelope conduction', cond(pL), cond(bL)) +
-      row(`Solar gain (${$('windowOrientation').selectedOptions[0].textContent.toLowerCase()})`, pL.solar, bL.solar) +
+      row(`Solar gain (${$('windowOrientation').selectedOptions[0].textContent.toLowerCase()}; baseline even)`, pL.solar, bL.solar) +
       row('Infiltration + ventilation', infv(pL), infv(bL)) +
       row('Internal gains', pL.internalSensible + pL.internalLatent, bL.internalSensible + bL.internalLatent) +
       row('Duct gains', pL.ductGains, bL.ductGains) +
@@ -903,6 +951,7 @@ document.addEventListener('DOMContentLoaded', () => {
       kv('Roof / ceiling area', fmt(inputs.roofArea) + ' ft²') +
       kv('Bedrooms / occupants', `${inputs.bedrooms} / ${pL.occupants}`) +
       kv('Wall construction', `${wallLabel} · R-${inputs.wallRValue}`) +
+      kv('Steel through insulation', ({ nonsteel: 'No', steel: 'Yes' })[inputs.framing] || 'Not stated') +
       kv('Ceiling insulation', 'R-' + inputs.ceilingRValue) +
       kv('Windows', `${fmt(inputs.windowArea)} ft² · U ${inputs.windowUValue} · SHGC ${inputs.windowSHGC}`) +
       kv('Doors', `${fmt(inputs.doorArea)} ft² · U ${inputs.doorUValue}`) +
@@ -918,10 +967,13 @@ document.addEventListener('DOMContentLoaded', () => {
     $('assumptions-note').textContent =
       `Assumptions: outdoor design ${R.climate.coolDB}°F cooling / ${R.climate.heatDB}°F heating, indoor 75°F; ` +
       `Δ${R.climate.grainsDelta} grains latent; assembly films/finishes added to entered R-values; ` +
-      `baseline per 2021 IECC Table R402.1.3 (${inputs.wallType === 'mass' ? 'mass wall R-4' : 'frame wall R-13'}, ` +
-      `ceiling R-30, window U-${R.climate.baselineWindowU}/SHGC 0.25, 5.0 ACH50) with federal-minimum equipment ` +
+      `baseline simplified from FBC 8th Edition (2023) Table R405.5.2(1) and Form R402-2023 (${inputs.wallType === 'mass' ? 'mass wall R-4' : 'frame wall R-13'}, ` +
+      `ceiling R-${R.climate.baselineCeilingR}, ${fmt(Math.min(inputs.windowArea, CC.baseline.maxGlazingFrac * inputs.cfa))} ft² of glazing evenly oriented ` +
+      `(proposed area, up to 15% of floor area), window U-${R.climate.baselineWindowU}/SHGC 0.25, 5.0 ACH50, stricter than the 7 in the Florida reference design) with federal-minimum equipment ` +
       `(SEER2 ${CC.baseline.seer2} / HSPF2 ${CC.baseline.hspf2}); annual energy via equivalent full-load hours ` +
-      `(${R.climate.eflhCool} cooling / ${R.climate.eflhHeat} heating).`;
+      `(${R.climate.eflhCool} cooling / ${R.climate.eflhHeat} heating). ` +
+      (inputs.floorType === 'slab' ? `Slab perimeter is taken as a square single-story plan (${fmt(pL.slabPerimeter)} ft); a long or narrow plan loses more heat. ` : '') +
+      `Framing factors and steel thermal bridging are not modeled.`;
 
     $('results-section').classList.add('show');
     $('results-section').scrollIntoView({ behavior: 'smooth' });
@@ -930,12 +982,13 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ---------- actions ---------- */
   $('calculate-btn').addEventListener('click', () => {
     const inputs = getInputs();
-    if (showErrors(validate(inputs))) return;
+    // Do not leave an earlier report on the page beside inputs that were refused
+    if (showErrors(validate(inputs))) { $('results-section').classList.remove('show'); return; }
     renderReport(inputs, OasisEngine.evaluate(inputs));
   });
 
   $('save-btn').addEventListener('click', () => {
-    const data = { _meta: { tool: 'Oasis Energy Estimator', version: '2.0', savedAt: new Date().toISOString() }, ...getInputs() };
+    const data = { _meta: { tool: 'Oasis Energy Estimator', version: '2.1', savedAt: new Date().toISOString() }, ...getInputs() };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = Object.assign(document.createElement('a'), {
       href: URL.createObjectURL(blob),
@@ -960,6 +1013,8 @@ document.addEventListener('DOMContentLoaded', () => {
             el.value = data[key]; applied++;
           }
         });
+        // Files saved before v2.1 have no framing entry: ask, do not assume wood
+        if (applied && !('framing' in data)) $('framing').value = '';
         syncFloorField();
         showErrors(applied ? [] : ['That file does not look like a saved Oasis Estimator project.']);
         if (applied) $('calculate-btn').click();
